@@ -171,10 +171,12 @@ flowchart LR
 > 这个项目在真机上跑了很多轮、修了很多 Bug，也烧了不少 Token 才完成。如果它对你有帮助，欢迎扫码支持一下作者。
 
 <p align="center">
-  <img src="docs/assets/donate-wechat.jpg" alt="微信支付捐赠二维码" width="300">
+  <img src="docs/assets/donate-wechat.jpg" alt="微信支付捐赠二维码" width="260">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/donate-alipay.jpg" alt="支付宝捐赠二维码" width="260">
 </p>
 
-<p align="center"><sub>微信扫一扫 · 感谢你的支持</sub></p>
+<p align="center"><sub>微信 / 支付宝 扫一扫 · 感谢你的支持</sub></p>
 
 ---
 

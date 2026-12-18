@@ -171,10 +171,12 @@ flowchart LR
 > This project took many real-hardware test rounds, plenty of bug fixes, and a lot of tokens to get here. If it has been useful to you, scan the QR code to support the author.
 
 <p align="center">
-  <img src="docs/assets/donate-wechat.jpg" alt="WeChat Pay donation QR code" width="300">
+  <img src="docs/assets/donate-wechat.jpg" alt="WeChat Pay donation QR code" width="260">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/donate-alipay.jpg" alt="Alipay donation QR code" width="260">
 </p>
 
-<p align="center"><sub>Scan with WeChat · Thank you for your support</sub></p>
+<p align="center"><sub>Scan with WeChat / Alipay · Thank you for your support</sub></p>
 
 ---
 

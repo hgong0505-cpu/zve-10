@@ -151,10 +151,12 @@ uv run python tools/flash/flash_robust.py `
 > 本プロジェクトは実機での多数のテスト、数多くのバグ修正、そして大量のトークンを費やして完成しました。役に立ったと感じていただけたら、QR コードから作者をサポートしていただけると嬉しいです。
 
 <p align="center">
-  <img src="docs/assets/donate-wechat.jpg" alt="WeChat Pay 寄付 QR コード" width="300">
+  <img src="docs/assets/donate-wechat.jpg" alt="WeChat Pay 寄付 QR コード" width="260">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/donate-alipay.jpg" alt="Alipay 寄付 QR コード" width="260">
 </p>
 
-<p align="center"><sub>WeChat でスキャン · ご支援ありがとうございます</sub></p>
+<p align="center"><sub>WeChat / Alipay でスキャン · ご支援ありがとうございます</sub></p>
 
 ---
 

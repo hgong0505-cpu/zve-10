@@ -151,10 +151,12 @@ uv run python tools/flash/flash_robust.py `
 > 這個專案在實機上跑了很多輪、修了很多 Bug，也燒了不少 Token 才完成。如果它對你有幫助，歡迎掃碼支持一下作者。
 
 <p align="center">
-  <img src="docs/assets/donate-wechat.jpg" alt="微信支付捐贈二維碼" width="300">
+  <img src="docs/assets/donate-wechat.jpg" alt="微信支付捐贈二維碼" width="260">
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/donate-alipay.jpg" alt="支付寶捐贈二維碼" width="260">
 </p>
 
-<p align="center"><sub>微信掃一掃 · 感謝你的支持</sub></p>
+<p align="center"><sub>微信 / 支付寶 掃一掃 · 感謝你的支持</sub></p>
 
 ---
 

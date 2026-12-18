@@ -683,9 +683,10 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   border-radius:999px;
   padding:4px 10px;
 }
-.support-qr{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.support-qrs{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center;gap:16px}
+.support-qr{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
 .support-qr img{
-  width:224px;
+  width:190px;
   max-width:100%;
   height:auto;
   border-radius:12px;
@@ -1045,7 +1046,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   .gallery-grid{grid-template-columns:1fr 1fr}
   .gi-portrait{grid-column:span 1;aspect-ratio:3/4}
   .support-card{grid-template-columns:1fr;gap:26px;padding:28px 24px}
-  .support-qr{justify-self:center}
+  .support-qrs{justify-self:center}
 }
 @media (max-width:640px){
   .container{padding:0 18px}
@@ -1057,6 +1058,8 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   .footer-grid{grid-template-columns:1fr;gap:26px}
   .gallery-grid{grid-template-columns:1fr}
   .gi-portrait{grid-column:span 1;aspect-ratio:3/4}
+  .support-qrs{gap:12px}
+  .support-qr img{width:clamp(100px,34vw,136px)}
   .brand-tag{display:none}
   .repo-btn{width:36px;height:36px;padding:0;justify-content:center}
   .repo-btn span{display:none}
@@ -1282,10 +1285,16 @@ h1,h2,h3,h4{letter-spacing:-.015em}
             <span data-i18n="support.tag3">感谢每一份支持</span>
           </div>
         </div>
-        <figure class="support-qr">
-          <img src="assets/donate-wechat.jpg" alt="微信支付捐赠二维码" data-i18n-alt="support.qrAlt" loading="lazy">
-          <figcaption data-i18n="support.qrCap">微信扫一扫 · 感谢你的支持</figcaption>
-        </figure>
+        <div class="support-qrs">
+          <figure class="support-qr">
+            <img src="assets/donate-wechat.jpg" alt="微信支付捐赠二维码" data-i18n-alt="support.qrAltWx" loading="lazy">
+            <figcaption data-i18n="support.qrCapWx">微信扫一扫</figcaption>
+          </figure>
+          <figure class="support-qr">
+            <img src="assets/donate-alipay.jpg" alt="支付宝捐赠二维码" data-i18n-alt="support.qrAltAli" loading="lazy">
+            <figcaption data-i18n="support.qrCapAli">支付宝扫一扫</figcaption>
+          </figure>
+        </div>
       </div>
     </div>
   </section>
@@ -1501,11 +1510,13 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'support.eyebrow': '04 / SUPPORT',
       'support.title': '如果觉得有帮助，欢迎支持一下',
       'support.desc': '这个项目在真机上跑了很多轮、修了很多 Bug，也烧了不少 Token 才完成。如果它对你有帮助，欢迎扫码支持一下作者。',
-      'support.tag1': '微信扫码',
+      'support.tag1': '微信 / 支付宝',
       'support.tag2': '金额随意',
       'support.tag3': '感谢每一份支持',
-      'support.qrAlt': '微信支付捐赠二维码',
-      'support.qrCap': '微信扫一扫 · 感谢你的支持',
+      'support.qrAltWx': '微信支付捐赠二维码',
+      'support.qrCapWx': '微信扫一扫',
+      'support.qrAltAli': '支付宝捐赠二维码',
+      'support.qrCapAli': '支付宝扫一扫',
 
       'safe.eyebrow': '05 / SAFETY & RECOVERY',
       'safe.title': '硬件红线与 RP2040 Pico 救砖',
@@ -1636,11 +1647,13 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'support.eyebrow': '04 / SUPPORT',
       'support.title': 'Found it helpful? Consider supporting the project',
       'support.desc': 'This project took many real-hardware test rounds, plenty of bug fixes, and a lot of tokens to get here. If it has been useful to you, scan the QR code to support the author.',
-      'support.tag1': 'WeChat Pay',
+      'support.tag1': 'WeChat / Alipay',
       'support.tag2': 'Any amount',
       'support.tag3': 'Thank you!',
-      'support.qrAlt': 'WeChat Pay donation QR code',
-      'support.qrCap': 'Scan with WeChat · Thank you for your support',
+      'support.qrAltWx': 'WeChat Pay donation QR code',
+      'support.qrCapWx': 'Scan with WeChat',
+      'support.qrAltAli': 'Alipay donation QR code',
+      'support.qrCapAli': 'Scan with Alipay',
 
       'safe.eyebrow': '05 / SAFETY & RECOVERY',
       'safe.title': 'Hardware Redlines & RP2040 Pico Recovery',
