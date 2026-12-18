@@ -1,0 +1,19 @@
+{
+  "name": "astra_20260605_libmwf",
+  "title": "ZV-E10 (30110_06.2026060501) libMWF 影子继承 2 字节原地替换",
+  "firmware_version": "30110_06.2026060501",
+  "target_file": "/usr/lib/libMWF.so",
+  "local_firmware_relpath": "firmware/gen4/lib/libMWF.so",
+  "expected_file_size": 247776,
+  "expected_sha256": "db6b458f8c5020d04e908d9baa975f4d1a81cc77497679f9b636de2bca86a3d9",
+  "expected_patched_sha256": "10a6a76a852651e31c1a159c04d0ccacfbf096e7f77d382f6a7daa5cf8549a35",
+  "patches": [
+    {
+      "name": "MWF_RsrcMgr_shadow_inherit",
+      "offset_hex": "0x2d2ac",
+      "orig": "a0b1",
+      "patch": "00bf",
+      "desc": "cbz r0, #0x2d2d8 (0xb1a0) -> nop (0xbf00)，允许五代影子继承宿主 MonCtrl"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "astra_20260605_im",
+  "title": "ZV-E10 (30110_06.2026060501) im.elf 后台接力 2 字节原地替换",
+  "firmware_version": "30110_06.2026060501",
+  "target_file": "/usr/bin/im.elf",
+  "local_firmware_relpath": "firmware/gen4/bin/im.elf",
+  "expected_file_size": 23240,
+  "expected_sha256": "3fd399b62b468c0302b370362378a3719df6b7d68ff9f6e1c09312a84beeabbf",
+  "expected_patched_sha256": "2bc18de4ef8c9e651b81072b08080a0b0b10f09b5575b184e1d52cec3f5085cd",
+  "patches": [
+    {
+      "name": "THREAD_APP_sl_force_1",
+      "offset_hex": "0x175e",
+      "orig": "0246",
+      "patch": "0122",
+      "desc": "mov r2, r0 (0x4602) -> movs r2, #1 (0x2201)，确保 lazy-global 模式接力加载第 139 项"
+    }
+  ]
+}

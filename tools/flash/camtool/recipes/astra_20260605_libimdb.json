@@ -1,0 +1,33 @@
+{
+  "name": "astra_20260605_libimdb",
+  "title": "ZV-E10 (30110_06.2026060501) libIMDB 仅重定向第 139 项入口 (25 字节最小改动)",
+  "firmware_version": "30110_06.2026060501",
+  "target_file": "/usr/lib/libIMDB.so",
+  "local_firmware_relpath": "firmware/gen4/lib/libIMDB_fw_37204.so",
+  "expected_file_size": 37204,
+  "expected_sha256": "69778dddf4069c3f92b3cd266bdfb821a31d311422e5e57e06196df696938c21",
+  "expected_patched_sha256": "426177948945269ef0709419ba7c0e27e852e8666b2b93e342921c1626db9057",
+  "patches": [
+    {
+      "name": "slot_str_appFwBoot_so",
+      "offset_hex": "0x55a3",
+      "orig": "6c696274657374636d645f7363",
+      "patch": "6170704677426f6f742e736f00",
+      "desc": "借用 libtestcmd_scn.so 字符串槽位前 13 字节写入 appFwBoot.so\\0"
+    },
+    {
+      "name": "disable_testcmd_scn_mode",
+      "offset_hex": "0x8064",
+      "orig": "ffffff7f",
+      "patch": "00000000",
+      "desc": "将 testcmd_scn_init (+0x08 mode) 清零，防止加载被借用的字符串槽位"
+    },
+    {
+      "name": "redirect_Application_System_Init",
+      "offset_hex": "0x7d50",
+      "orig": "8300fb074c520000",
+      "patch": "83000000a3550000",
+      "desc": "Application_System_Init: me_psid 0x07fb0083->0x00000083, file 0x524c->0x55a3 (appFwBoot.so)"
+    }
+  ]
+}
