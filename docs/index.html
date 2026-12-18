@@ -622,10 +622,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
 .gallery-item:hover{border-color:rgba(255,90,0,.45)}
 .gallery-item img{width:100%;height:100%;object-fit:cover;transition:transform .4s ease}
 .gallery-item:hover img{transform:scale(1.03)}
-.gi-tall{grid-column:span 4;aspect-ratio:3/4}
-.gi-wide{grid-column:span 8;aspect-ratio:16/10}
-.gi-half{grid-column:span 6;aspect-ratio:4/3}
-.gi-contain img{object-fit:contain;background:#07080A}
+.gi-portrait{grid-column:span 4;aspect-ratio:3/4}
 .gallery-cap{
   position:absolute;
   left:0;right:0;bottom:0;
@@ -1000,8 +997,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
 @media (max-width:820px){
   .gate-grid{grid-template-columns:1fr}
   .gallery-grid{grid-template-columns:1fr 1fr}
-  .gi-tall,.gi-wide,.gi-half{grid-column:span 1;aspect-ratio:4/3}
-  .gi-tall{aspect-ratio:3/4}
+  .gi-portrait{grid-column:span 1;aspect-ratio:3/4}
 }
 @media (max-width:640px){
   .container{padding:0 18px}
@@ -1012,8 +1008,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   .chunk-detail-grid{grid-template-columns:1fr}
   .footer-grid{grid-template-columns:1fr;gap:26px}
   .gallery-grid{grid-template-columns:1fr}
-  .gi-tall,.gi-wide,.gi-half{grid-column:span 1}
-  .gi-tall{aspect-ratio:3/4}
+  .gi-portrait{grid-column:span 1;aspect-ratio:3/4}
   .brand-tag{display:none}
   .repo-btn{width:36px;height:36px;padding:0;justify-content:center}
   .repo-btn span{display:none}
@@ -1201,29 +1196,24 @@ h1,h2,h3,h4{letter-spacing:-.015em}
     <div class="container">
       <div class="section-head">
         <div class="eyebrow" data-i18n="gal.eyebrow">03 / GALLERY</div>
-        <h2 data-i18n="gal.title">真机实拍与 QEMU 演示</h2>
-        <p class="section-desc" data-i18n="gal.desc">以下截图与录屏均来自真机实测或 QEMU -M zve10 仿真环境，展示五代 ASTRA 菜单 UI 与触控交互；点击任意图片可打开 Lightbox 大图预览（ESC 关闭）。</p>
+        <h2 data-i18n="gal.title">真机实拍画廊</h2>
+        <p class="section-desc" data-i18n="gal.desc">以下照片均为开发者本机白色 ZV-E10（FW 2.03）真机实拍，展示五代 ASTRA 触控 OSD、竖向分组菜单与创意外观拍摄界面；点击任意图片可打开 Lightbox 大图预览（ESC 关闭）。</p>
       </div>
       <div class="gallery-grid">
-        <button class="gallery-item gi-tall" type="button" data-full="assets/demo-shooting-ui.jpg" data-caption-key="gal.cap1" data-sub-key="gal.cap1sub">
+        <button class="gallery-item gi-portrait" type="button" data-full="assets/demo-shooting-ui.jpg" data-caption-key="gal.cap1" data-sub-key="gal.cap1sub">
           <img src="assets/demo-shooting-ui.jpg" alt="ZV-E10 ASTRA 真机拍摄主界面" data-i18n-alt="gal.cap1" loading="lazy">
           <span class="zoom-hint"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg><span data-i18n="gal.zoom">点击放大</span></span>
-          <span class="gallery-cap"><strong data-i18n="gal.cap1">真机拍摄主界面 · 五代触控 OSD</strong><small data-i18n="gal.cap1sub">ZV-E10 FW 2.03 · RAM-Live 热接管后实拍</small></span>
+          <span class="gallery-cap"><strong data-i18n="gal.cap1">真机拍摄主界面 · 五代触控 OSD</strong><small data-i18n="gal.cap1sub">开发者本机 ZV-E10 FW 2.03 · 1/100s F1.7 ISO AUTO</small></span>
         </button>
-        <button class="gallery-item gi-wide" type="button" data-full="assets/demo-new-menu.jpg" data-caption-key="gal.cap2" data-sub-key="gal.cap2sub">
+        <button class="gallery-item gi-portrait" type="button" data-full="assets/demo-new-menu.jpg" data-caption-key="gal.cap2" data-sub-key="gal.cap2sub">
           <img src="assets/demo-new-menu.jpg" alt="ZV-E10 ASTRA 真机新版竖向分组菜单" data-i18n-alt="gal.cap2" loading="lazy">
           <span class="zoom-hint"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg><span data-i18n="gal.zoom">点击放大</span></span>
-          <span class="gallery-cap"><strong data-i18n="gal.cap2">真机新版竖向分组菜单</strong><small data-i18n="gal.cap2sub">原生黑灰 / 索尼橙 8 栏渲染 · 单次触控直达</small></span>
+          <span class="gallery-cap"><strong data-i18n="gal.cap2">真机新版竖向分组菜单（我的菜单）</strong><small data-i18n="gal.cap2sub">ASTRA 拓展 / 我的菜单设置 · 超级采样、滤镜分组、胶片滤镜等 8 栏直达</small></span>
         </button>
-        <button class="gallery-item gi-half" type="button" data-full="assets/demo-creative-look-fl.jpg" data-caption-key="gal.cap3" data-sub-key="gal.cap3sub">
-          <img src="assets/demo-creative-look-fl.jpg" alt="ZV-E10 ASTRA 创意外观 FL 菜单 UI" data-i18n-alt="gal.cap3" loading="lazy">
+        <button class="gallery-item gi-portrait" type="button" data-full="assets/demo-creative-look-fl.jpg" data-caption-key="gal.cap3" data-sub-key="gal.cap3sub">
+          <img src="assets/demo-creative-look-fl.jpg" alt="ZV-E10 ASTRA 创意外观拍摄界面" data-i18n-alt="gal.cap3" loading="lazy">
           <span class="zoom-hint"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg><span data-i18n="gal.zoom">点击放大</span></span>
-          <span class="gallery-cap"><strong data-i18n="gal.cap3">创意外观 FL 菜单（仅 UI 入口展示）</strong><small data-i18n="gal.cap3sub">底层 FL/VV 外观参数表与管线尚未打通，需自行提取适配（参考 751K/sony-look-bridge）</small></span>
-        </button>
-        <button class="gallery-item gi-half gi-contain" type="button" data-full="assets/demo-qemu-screencast.gif" data-caption-key="gal.cap4" data-sub-key="gal.cap4sub">
-          <img src="assets/demo-qemu-screencast.gif" alt="QEMU -M zve10 Web UI 仿真与触控交互录屏" data-i18n-alt="gal.cap4" loading="lazy">
-          <span class="zoom-hint"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg><span data-i18n="gal.zoom">点击放大</span></span>
-          <span class="gallery-cap"><strong data-i18n="gal.cap4">QEMU -M zve10 Web UI 仿真与触控交互录屏</strong><small data-i18n="gal.cap4sub">640×480 Morton Z-order RGBA4444 软光栅同步 · 浏览器触控台</small></span>
+          <span class="gallery-cap"><strong data-i18n="gal.cap3">创意外观拍摄界面（真机实拍）</strong><small data-i18n="gal.cap3sub">实时滤镜取景 · 1/125s F1.7 ISO 640</small></span>
         </button>
       </div>
     </div>
@@ -1423,16 +1413,14 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'feat.count': '显示 {shown} / {total} 项真机实测能力',
 
       'gal.eyebrow': '03 / GALLERY',
-      'gal.title': '真机实拍与 QEMU 演示',
-      'gal.desc': '以下截图与录屏均来自真机实测或 QEMU -M zve10 仿真环境，展示五代 ASTRA 菜单 UI 与触控交互；点击任意图片可打开 Lightbox 大图预览（ESC 关闭）。',
+      'gal.title': '真机实拍画廊',
+      'gal.desc': '以下照片均为开发者本机白色 ZV-E10（FW 2.03）真机实拍，展示五代 ASTRA 触控 OSD、竖向分组菜单与创意外观拍摄界面；点击任意图片可打开 Lightbox 大图预览（ESC 关闭）。',
       'gal.cap1': '真机拍摄主界面 · 五代触控 OSD',
-      'gal.cap1sub': 'ZV-E10 FW 2.03 · RAM-Live 热接管后实拍',
-      'gal.cap2': '真机新版竖向分组菜单',
-      'gal.cap2sub': '原生黑灰 / 索尼橙 8 栏渲染 · 单次触控直达',
-      'gal.cap3': '创意外观 FL 菜单（仅 UI 入口展示）',
-      'gal.cap3sub': '底层 FL/VV 外观参数表与管线尚未打通，需自行提取适配（参考 751K/sony-look-bridge）',
-      'gal.cap4': 'QEMU -M zve10 Web UI 仿真与触控交互录屏',
-      'gal.cap4sub': '640×480 Morton Z-order RGBA4444 软光栅同步 · 浏览器触控台',
+      'gal.cap1sub': '开发者本机 ZV-E10 FW 2.03 · 1/100s F1.7 ISO AUTO',
+      'gal.cap2': '真机新版竖向分组菜单（我的菜单）',
+      'gal.cap2sub': 'ASTRA 拓展 / 我的菜单设置 · 超级采样、滤镜分组、胶片滤镜等 8 栏直达',
+      'gal.cap3': '创意外观拍摄界面（真机实拍）',
+      'gal.cap3sub': '实时滤镜取景 · 1/125s F1.7 ISO 640',
       'gal.zoom': '点击放大',
       'gal.close': '关闭大图预览',
       'gal.lightboxHint': '按 ESC 或点击背景关闭',
@@ -1549,16 +1537,14 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'feat.count': 'Showing {shown} / {total} verified capabilities',
 
       'gal.eyebrow': '03 / GALLERY',
-      'gal.title': 'Real Hardware Shots & QEMU Demos',
-      'gal.desc': 'All screenshots and recordings come from real hardware or QEMU -M zve10 emulation, showing the Gen 5 ASTRA menu UI and touch interaction. Click any image to open the Lightbox (ESC to close).',
+      'gal.title': 'Real Hardware Photo Gallery',
+      'gal.desc': "All photos below were taken on the developer's own white ZV-E10 (FW 2.03), showing the Gen 5 ASTRA touch OSD, vertical grouped menu, and Creative Look shooting UI. Click any image to open the Lightbox (ESC to close).",
       'gal.cap1': 'Real hardware shooting UI · Gen 5 touch OSD',
-      'gal.cap1sub': 'ZV-E10 FW 2.03 · captured after RAM-Live takeover',
-      'gal.cap2': 'Real hardware new vertical grouped menu',
-      'gal.cap2sub': 'Native dark-grey / Sony-orange 8-column rendering · single-tap touch',
-      'gal.cap3': 'Creative Look FL menu (UI entry only)',
-      'gal.cap3sub': 'Underlying FL/VV look tables & pipeline are not wired yet; extract and bridge from supported models (see 751K/sony-look-bridge)',
-      'gal.cap4': 'QEMU -M zve10 Web UI emulation & touch interaction screencast',
-      'gal.cap4sub': '640×480 Morton Z-order RGBA4444 software rasterizer · browser touch console',
+      'gal.cap1sub': "Developer's own ZV-E10 FW 2.03 · 1/100s F1.7 ISO AUTO",
+      'gal.cap2': 'New vertical grouped menu ("My Menu")',
+      'gal.cap2sub': 'ASTRA Extensions / My Menu Settings · 8 groups including Super Sampling, Filter Groups & Film Looks',
+      'gal.cap3': 'Creative Look shooting UI (real hardware)',
+      'gal.cap3sub': 'Live filter preview · 1/125s F1.7 ISO 640',
       'gal.zoom': 'Click to enlarge',
       'gal.close': 'Close lightbox',
       'gal.lightboxHint': 'Press ESC or click the backdrop to close',

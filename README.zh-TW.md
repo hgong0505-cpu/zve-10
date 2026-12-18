@@ -29,15 +29,13 @@
 
 ---
 
-## 成果展示（實機實拍 & QEMU 模擬）
+## 成果展示（實機實拍）
 
-| 實機拍攝主畫面（新觸控 OSD） | 實機新版直向選單 | 實機風格外觀 `FL` 選單（僅 UI，底層見限制說明） |
+| 實機拍攝主畫面（新觸控 OSD） | 實機新版直向分組選單（我的選單） | 實機風格外觀拍攝畫面（實機實拍） |
 | :---: | :---: | :---: |
-| ![實機拍攝主畫面](docs/assets/demo-shooting-ui.jpg) | ![實機新版直向選單](docs/assets/demo-new-menu.jpg) | ![實機風格外觀 FL 選單](docs/assets/demo-creative-look-fl.jpg) |
+| ![實機拍攝主畫面](docs/assets/demo-shooting-ui.jpg) | ![實機新版直向選單](docs/assets/demo-new-menu.jpg) | ![實機風格外觀拍攝畫面](docs/assets/demo-creative-look-fl.jpg) |
 
-**QEMU (`-M zve10`) Web UI 模擬與觸控互動錄影：**
-
-![QEMU Web UI 模擬錄影](docs/assets/demo-qemu-screencast.gif)
+> 以上照片均為開發者本人白色 ZV-E10（FW 2.03）實機實拍。
 
 ---
 

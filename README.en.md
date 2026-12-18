@@ -33,17 +33,13 @@
 
 ---
 
-## Showcase (Real Hardware & QEMU Emulation)
+## Showcase (Real Hardware Photos)
 
-| Shooting Main UI (Gen 5 Touch OSD) | New Vertical Grouped Menu | Creative Look / Filter Menu Entry (`FL` UI) |
+| Shooting Main UI (Gen 5 Touch OSD) | New Vertical Grouped Menu ("My Menu") | Creative Look Shooting UI (Real Hardware) |
 | :---: | :---: | :---: |
-| ![Shooting Main UI](docs/assets/demo-shooting-ui.jpg) | ![New Vertical Menu](docs/assets/demo-new-menu.jpg) | ![Creative Look FL UI](docs/assets/demo-creative-look-fl.jpg) |
+| ![Shooting Main UI](docs/assets/demo-shooting-ui.jpg) | ![New Vertical Menu](docs/assets/demo-new-menu.jpg) | ![Creative Look Shooting UI](docs/assets/demo-creative-look-fl.jpg) |
 
-**QEMU (`-M zve10`) Web UI Emulation & Touch Interaction Screencast:**
-
-![QEMU Web UI Screencast](docs/assets/demo-qemu-screencast.gif)
-
-> Note: The old README statement that "Creative Looks / LUTs are not yet wired up" is obsolete. **78 film looks (LIRO hardware 3D LUT + YAP hardware grain) are now live on real hardware**; see the capability matrix below and [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md).
+> All photos above were taken on the developer's own white ZV-E10 (FW 2.03). The old README statement that "Creative Looks / LUTs are not yet wired up" is obsolete: **78 film looks (LIRO hardware 3D LUT + YAP hardware grain) are now live on real hardware**; see the capability matrix below and [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md).
 
 ---
 

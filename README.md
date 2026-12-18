@@ -1,4 +1,4 @@
-<img width="3072" height="4096" alt="e2d58f6435edc6c54cf717262263783f" src="https://github.com/user-attachments/assets/b4ff1626-a429-49e6-9347-264879e92a17" /><img width="3072" height="4096" alt="9d7769fb23c661995b8a1b2e726be757" src="https://github.com/user-attachments/assets/66e00886-1662-4a15-a102-1cf6ba69a067" /><img width="3072" height="4096" alt="9d7769fb23c661995b8a1b2e726be757" src="https://github.com/user-attachments/assets/7abe05ad-1d80-4889-88fc-f9080fd75351" /># ZV-E10 ASTRA Port
+# ZV-E10 ASTRA Port
 
 [English](README.en.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [开源展示页](docs/index.html)
 
@@ -33,20 +33,13 @@
 
 ---
 
-## 成果展示（真机实拍 & QEMU 仿真）
+## 成果展示（真机实拍）
 
-| 真机拍摄主界面（五代触控 OSD） | 真机新版竖向分组菜单 | 创意外观 / 滤镜菜单入口（`FL` UI） |
+| 真机拍摄主界面（五代触控 OSD） | 真机新版竖向分组菜单（我的菜单） | 创意外观拍摄界面（真机实拍） |
 | :---: | :---: | :---: |
-| ![真机拍摄主界面](![Uploading 01eeacc11923acaf90319ce100e86498.jpg…]()
-) | ![真机新版竖向菜单](![Uploading 9d7769fb23c661995b8a1b2e726be757.jpg…]
-) | ![创意外观 FL 菜单]![Uploading e2d58f6435edc6c54cf717262263783f.jpg…）
- |
+| ![真机拍摄主界面](docs/assets/demo-shooting-ui.jpg) | ![真机新版竖向菜单](docs/assets/demo-new-menu.jpg) | ![创意外观拍摄界面](docs/assets/demo-creative-look-fl.jpg) |
 
-**QEMU（`-M zve10`）Web UI 仿真与触控交互录屏：**
-
-![QEMU Web UI 仿真录屏](docs/assets/demo-qemu-screencast.gif)
-
-> 说明：旧版 README 中“创意外观 / LUT 尚未打通”的表述已过时。当前 **78 款胶片滤镜（LIRO 硬件 3D LUT + YAP 硬件颗粒）已在真机打通**，详见下方功能矩阵与 [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md)。
+> 以上照片均为开发者本机白色 ZV-E10（FW 2.03）真机实拍。旧版 README 中“创意外观 / LUT 尚未打通”的表述已过时：当前 **78 款胶片滤镜（LIRO 硬件 3D LUT + YAP 硬件颗粒）已在真机打通**，详见下方功能矩阵与 [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md)。
 
 ---
 

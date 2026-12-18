@@ -29,15 +29,13 @@
 
 ---
 
-## デモ・成果（実機動作 & QEMU エミュレーション）
+## デモ・成果（実機撮影）
 
-| 撮影メイン画面（Gen 5 タッチ OSD） | 新しい縦型グループメニュー | クリエイティブルック `FL` 画面（UI のみ・上記制限参照） |
+| 撮影メイン画面（Gen 5 タッチ OSD） | 新しい縦型グループメニュー（マイメニュー） | クリエイティブルック撮影画面（実機撮影） |
 | :---: | :---: | :---: |
-| ![撮影メイン画面](docs/assets/demo-shooting-ui.jpg) | ![新版縦型メニュー](docs/assets/demo-new-menu.jpg) | ![クリエイティブルック FL](docs/assets/demo-creative-look-fl.jpg) |
+| ![撮影メイン画面](docs/assets/demo-shooting-ui.jpg) | ![新版縦型メニュー](docs/assets/demo-new-menu.jpg) | ![クリエイティブルック撮影画面](docs/assets/demo-creative-look-fl.jpg) |
 
-**QEMU (`-M zve10`) Web UI エミュレーションおよびタッチ操作録画：**
-
-![QEMU Web UI 録画](docs/assets/demo-qemu-screencast.gif)
+> 上記の写真はすべて開発者本人の白い ZV-E10（FW 2.03）による実機撮影です。
 
 ---
 
