@@ -41,6 +41,9 @@
 
 ## 主な機能
 
+> [!NOTE]
+> **近日公開 / 修正中：Pico 不要の純 USB 初回書き込み・固化（H9）** —— RP2040 Pico BootROM インジェクタを使わず、純 USB のみで初回 H8 固化と無損失復元を実現する研究開発中の機能です。オフラインキットと下位層の盲点監査は完了していますが、まだ研究中・修正中のため、安定版公開までは引き続き Pico ハードウェアによるフォールバックを使用してください。
+
 - **世代間ランタイムシム（`src/appFwBoot_g4host.c`）**：
   - `appFw.so` の 2,730 個の `.init_array` コンストラクタ（単一フレーム最大 3.28 MB）によるデフォルトスタック溢れと 32-bit VMA 枯渇を防ぐため、**専用の 16 MB スレッドスタック**でロードを実行。
   - **同長・同一 GNU Hash シンボル隔離**（`tools/build/elf_samehash_rename.py` + `manifests/rename_plan.json`）：Gen 4 と Gen 5 間で衝突する 557 個のシンボルを改名し、仮想テーブル不整合クラッシュ（`fault=0x234`）を根絶。
@@ -140,6 +143,18 @@ uv run python tools/flash/flash_robust.py `
   --diff-from firmware/backup/nflasha15.bin `
   --flash
 ```
+
+---
+
+## 寄付・サポート
+
+> 本プロジェクトは実機での多数のテスト、数多くのバグ修正、そして大量のトークンを費やして完成しました。役に立ったと感じていただけたら、QR コードから作者をサポートしていただけると嬉しいです。
+
+<p align="center">
+  <img src="docs/assets/donate-wechat.jpg" alt="WeChat Pay 寄付 QR コード" width="300">
+</p>
+
+<p align="center"><sub>WeChat でスキャン · ご支援ありがとうございます</sub></p>
 
 ---
 

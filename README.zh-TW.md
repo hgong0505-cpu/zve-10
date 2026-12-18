@@ -41,6 +41,9 @@
 
 ## 核心能力
 
+> [!NOTE]
+> **即將上新 / 修復中：免 Pico 純 USB 首次刷入固化（H9）** —— 不依賴 RP2040 Pico BootROM 注入器，僅透過純 USB 完成首次 H8 固化與無損還原。離線套件與底層盲點審計已完成，仍處於研究修復階段；穩定發布前首次固化請繼續使用 Pico 硬體兜底。
+
 - **跨代執行期墊片（`src/appFwBoot_g4host.c`）**：
   - 獨立 **16MB 專屬堆疊執行緒**載入 `appFw.so`，規避 2,730 個 `.init_array` 建構函式（單幀最高 3.28MB）導致的預設執行緒堆疊溢位與 32-bit VMA 耗盡。
   - **等長同 GNU Hash 符號隔離**（`tools/build/elf_samehash_rename.py` + `manifests/rename_plan.json`）：消除四代與五代 557 個衝突符號（如 `fault=0x234` 崩潰）。
@@ -140,6 +143,18 @@ uv run python tools/flash/flash_robust.py `
   --diff-from firmware/backup/nflasha15.bin `
   --flash
 ```
+
+---
+
+## 捐贈與支持
+
+> 這個專案在實機上跑了很多輪、修了很多 Bug，也燒了不少 Token 才完成。如果它對你有幫助，歡迎掃碼支持一下作者。
+
+<p align="center">
+  <img src="docs/assets/donate-wechat.jpg" alt="微信支付捐贈二維碼" width="300">
+</p>
+
+<p align="center"><sub>微信掃一掃 · 感謝你的支持</sub></p>
 
 ---
 

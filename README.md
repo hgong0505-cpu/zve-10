@@ -128,6 +128,9 @@ flowchart LR
 
 ## 全生态真机功能矩阵
 
+> [!NOTE]
+> **即将上新 / 修复中：免 Pico 纯 USB 首次刷入固化（H9）** —— 不依赖 RP2040 Pico BootROM 注入器，仅通过纯 USB 完成首次 H8 固化与无损还原。离线套件与底层盲点审计已完成，仍处于研究修复阶段；稳定发布前首次固化请继续使用 Pico 硬件兜底。
+
 ### 跨代拍摄核心
 
 | 能力 | 真机表现 | 关键源码 / 实测依据 |
@@ -160,6 +163,18 @@ flowchart LR
 | **原生硬件隐藏菜单与自定义按键/拨轮恢复** | 解锁 ZV-E10 控制转盘 + 控制拨轮/我的转盘双编码器；106 项原生硬件隐藏菜单与自定键/转盘功能表（`model_id=5` 权限位同步） | `r76_hw_menu.h`、`r76_dial.h` |
 | **Wi-Fi 5GHz 双频解锁 + 蓝牙 App / 遥控器闭环** | 国行单频 NVRAM 覆盖为双频 `bcm4339_*_05.txt`（2.4G ch1..13 + 5G ch36..48/149..165）；缺失 ODL 模块零泄漏虚拟化、BLE 配对放行；修复 `0x02b1da70` SSDP 广播与 `W01` 二维码（`0x01b5 -> 0x01b4`）；释放四代 `ObjRemote` 队列 `0x01690472` 打通手机无线遥控 | `r60_wifi5g.h`、`r60_ble_app.h`、`r61_wireless.h`、`r62_net_menu.h`、`r65_sm_remote.h`、`r67_sm_qr.h`、`r73_remocon.h` |
 | **双引擎 SD / 日志资产调度** | 仅在拍摄待机（`sys_mode==2/3`）、未录像且无 USB 挂载时访问 `B:/`；后台线程绝不跨线程调用 `appFw` UI 函数；`B:/ASTRA/config.ini`（`cfg_ver=4`）持久化 | `r70_sdcore.h`、`r70_seed.h` |
+
+---
+
+## 捐赠与支持
+
+> 这个项目在真机上跑了很多轮、修了很多 Bug，也烧了不少 Token 才完成。如果它对你有帮助，欢迎扫码支持一下作者。
+
+<p align="center">
+  <img src="docs/assets/donate-wechat.jpg" alt="微信支付捐赠二维码" width="300">
+</p>
+
+<p align="center"><sub>微信扫一扫 · 感谢你的支持</sub></p>
 
 ---
 

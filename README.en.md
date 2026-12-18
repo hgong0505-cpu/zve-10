@@ -128,6 +128,9 @@ flowchart LR
 
 ## Full-Ecosystem Hardware Capability Matrix
 
+> [!NOTE]
+> **Upcoming / in progress: Pico-free pure-USB first-time solidification (H9)** — first-time H8 solidification and lossless restore over pure USB without the RP2040 Pico BootROM injector. The offline kit and low-level blind-spot audit are complete; it is still under investigation and fixes, so keep using the Pico hardware fallback until it is released as stable.
+
 ### Cross-Generation Capture Core
 
 | Capability | Hardware Behavior | Key Source / Evidence |
@@ -160,6 +163,18 @@ flowchart LR
 | **Native hidden hardware menu & custom keys/dials** | Unlocks the ZV-E10 control dial + rear dial / My Dial dual encoders; 106 native hidden hardware menu items and custom key/dial function tables (`model_id=5` permission sync) | `r76_hw_menu.h`, `r76_dial.h` |
 | **Wi-Fi 5 GHz dual-band + BLE app / remote closure** | Overrides the CN single-band NVRAM with dual-band `bcm4339_*_05.txt` (2.4G ch1..13 + 5G ch36..48/149..165); zero-leak virtualization of missing ODL modules and BLE pairing pass-through; fixes `0x02b1da70` SSDP broadcast and the `W01` QR page (`0x01b5 -> 0x01b4`); releases the Gen 4 `ObjRemote` queue `0x01690472` to enable phone remote control | `r60_wifi5g.h`, `r60_ble_app.h`, `r61_wireless.h`, `r62_net_menu.h`, `r65_sm_remote.h`, `r67_sm_qr.h`, `r73_remocon.h` |
 | **Dual-engine SD / log asset scheduling** | Touches `B:/` only in shooting standby (`sys_mode==2/3`) when not recording and USB is unmounted; background threads never call `appFw` UI functions across threads; `B:/ASTRA/config.ini` (`cfg_ver=4`) persists settings | `r70_sdcore.h`, `r70_seed.h` |
+
+---
+
+## Donate & Support
+
+> This project took many real-hardware test rounds, plenty of bug fixes, and a lot of tokens to get here. If it has been useful to you, scan the QR code to support the author.
+
+<p align="center">
+  <img src="docs/assets/donate-wechat.jpg" alt="WeChat Pay donation QR code" width="300">
+</p>
+
+<p align="center"><sub>Scan with WeChat · Thank you for your support</sub></p>
 
 ---
 

@@ -592,6 +592,9 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   padding:2px 8px;
   white-space:nowrap;
 }
+.status-badge.upcoming{color:#FCD34D;background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.32)}
+.feature-card.is-upcoming{border-color:rgba(245,158,11,.28);background:linear-gradient(180deg,rgba(245,158,11,.06),rgba(245,158,11,0) 45%),var(--surface)}
+.feature-card.is-upcoming:hover{border-color:rgba(245,158,11,.5)}
 .feature-card h3{margin:0;font-size:16px;line-height:1.4}
 .feature-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.68;flex:1}
 .module-list{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}
@@ -653,6 +656,49 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   backdrop-filter:blur(6px);
 }
 .gallery-item:hover .zoom-hint,.gallery-item:focus-visible .zoom-hint{opacity:1}
+
+/* ---------- Support / Donate ---------- */
+.support-card{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:36px;
+  align-items:center;
+  background:
+    radial-gradient(520px 240px at 0% 0%,rgba(255,90,0,.13),transparent 70%),
+    linear-gradient(135deg,rgba(255,90,0,.07),rgba(255,255,255,.015) 55%),
+    var(--surface);
+  border:1px solid rgba(255,90,0,.26);
+  border-radius:var(--radius);
+  padding:34px 38px;
+  box-shadow:var(--shadow);
+}
+.support-copy h2{margin:0 0 12px;font-size:clamp(1.45rem,2.4vw,1.95rem);line-height:1.25;font-weight:800}
+.support-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.support-tags span{
+  font-family:var(--mono);
+  font-size:11px;
+  color:#FFC7A8;
+  background:rgba(255,90,0,.08);
+  border:1px solid rgba(255,90,0,.22);
+  border-radius:999px;
+  padding:4px 10px;
+}
+.support-qr{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+.support-qr img{
+  width:224px;
+  max-width:100%;
+  height:auto;
+  border-radius:12px;
+  border:1px solid var(--border-strong);
+  box-shadow:0 14px 34px rgba(0,0,0,.4);
+}
+.support-qr figcaption{
+  font-family:var(--mono);
+  font-size:11px;
+  color:var(--muted);
+  letter-spacing:.02em;
+  text-align:center;
+}
 
 /* ---------- Lightbox ---------- */
 .lightbox{
@@ -998,6 +1044,8 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   .gate-grid{grid-template-columns:1fr}
   .gallery-grid{grid-template-columns:1fr 1fr}
   .gi-portrait{grid-column:span 1;aspect-ratio:3/4}
+  .support-card{grid-template-columns:1fr;gap:26px;padding:28px 24px}
+  .support-qr{justify-self:center}
 }
 @media (max-width:640px){
   .container{padding:0 18px}
@@ -1040,6 +1088,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       <a class="nav-link" href="#architecture" data-i18n="nav.arch">架构原理</a>
       <a class="nav-link" href="#features" data-i18n="nav.features">真机能力</a>
       <a class="nav-link" href="#gallery" data-i18n="nav.gallery">实拍画廊</a>
+      <a class="nav-link" href="#support" data-i18n="nav.support">支持作者</a>
       <a class="nav-link" href="#safety" data-i18n="nav.safety">安全与救砖</a>
       <a class="nav-link" href="#workflow" data-i18n="nav.workflow">快速复现</a>
     </nav>
@@ -1219,11 +1268,33 @@ h1,h2,h3,h4{letter-spacing:-.015em}
     </div>
   </section>
 
+  <!-- ============ SUPPORT / DONATE ============ -->
+  <section class="section" id="support">
+    <div class="container">
+      <div class="support-card">
+        <div class="support-copy">
+          <div class="eyebrow" data-i18n="support.eyebrow">04 / SUPPORT</div>
+          <h2 data-i18n="support.title">如果觉得有帮助，欢迎支持一下</h2>
+          <p class="section-desc" data-i18n="support.desc">这个项目在真机上跑了很多轮、修了很多 Bug，也烧了不少 Token 才完成。如果它对你有帮助，欢迎扫码支持一下作者。</p>
+          <div class="support-tags">
+            <span data-i18n="support.tag1">微信扫码</span>
+            <span data-i18n="support.tag2">金额随意</span>
+            <span data-i18n="support.tag3">感谢每一份支持</span>
+          </div>
+        </div>
+        <figure class="support-qr">
+          <img src="assets/donate-wechat.jpg" alt="微信支付捐赠二维码" data-i18n-alt="support.qrAlt" loading="lazy">
+          <figcaption data-i18n="support.qrCap">微信扫一扫 · 感谢你的支持</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ SAFETY & RECOVERY ============ -->
   <section class="section section-alt" id="safety">
     <div class="container">
       <div class="section-head">
-        <div class="eyebrow" data-i18n="safe.eyebrow">04 / SAFETY &amp; RECOVERY</div>
+        <div class="eyebrow" data-i18n="safe.eyebrow">05 / SAFETY &amp; RECOVERY</div>
         <h2 data-i18n="safe.title">硬件红线与 RP2040 Pico 救砖</h2>
         <p class="section-desc" data-i18n="safe.desc">真机写操作仅面向具备嵌入式 Linux、ARM 逆向与硬件调试能力的开发者。以下 5 条红线与 Pico 应急链路均经真机验证；普通用户严禁刷入。</p>
       </div>
@@ -1278,7 +1349,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   <section class="section" id="workflow">
     <div class="container">
       <div class="section-head">
-        <div class="eyebrow" data-i18n="wf.eyebrow">05 / WORKFLOW &amp; RECOVERY</div>
+        <div class="eyebrow" data-i18n="wf.eyebrow">06 / WORKFLOW &amp; RECOVERY</div>
         <h2 data-i18n="wf.title">Gate G0 → G6 安全刷入步进器</h2>
         <p class="section-desc" data-i18n="wf.desc">从主机离线校验到真机冷/暖双路径验收的 7 道门禁，每一步均给出明确放行判据与可直接执行的 PowerShell 命令；统一使用 Toolkit Fastboot 协议（stage1.bin + stage2-flash.bin）。</p>
       </div>
@@ -1347,6 +1418,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'nav.arch': '架构原理',
       'nav.features': '真机能力',
       'nav.gallery': '实拍画廊',
+      'nav.support': '支持作者',
       'nav.safety': '安全与救砖',
       'nav.workflow': '快速复现',
       'nav.repo': 'GitHub 仓库',
@@ -1397,7 +1469,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
 
       'feat.eyebrow': '02 / CAPABILITIES',
       'feat.title': '可筛选全生态能力矩阵',
-      'feat.desc': '以下能力均已通过真机实测，覆盖核心架构、影像与 LUT、触控与操控、无线外设与防砖安全五大维度；每张卡片标注对应的 src/ 模块与离线/真机校验状态。',
+      'feat.desc': '以下能力覆盖核心架构、影像与 LUT、触控与操控、无线外设与防砖安全五大维度；每张卡片标注对应的 src/ 模块，以及真机实测 PASS 或即将上新状态。',
       'feat.filter.all': '全部 (All)',
       'feat.filter.core': '核心架构 (Core)',
       'feat.filter.imaging': '影像与 LUT (Imaging)',
@@ -1410,7 +1482,8 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'feat.cat.wireless': '无线外设 · Wireless',
       'feat.cat.safety': '防砖安全 · Safety',
       'feat.verified': '真机实测 PASS',
-      'feat.count': '显示 {shown} / {total} 项真机实测能力',
+      'feat.upcoming': '即将上新 / 修复中',
+      'feat.count': '显示 {shown} / {total} 项能力（含即将上新）',
 
       'gal.eyebrow': '03 / GALLERY',
       'gal.title': '真机实拍画廊',
@@ -1425,7 +1498,16 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'gal.close': '关闭大图预览',
       'gal.lightboxHint': '按 ESC 或点击背景关闭',
 
-      'safe.eyebrow': '04 / SAFETY & RECOVERY',
+      'support.eyebrow': '04 / SUPPORT',
+      'support.title': '如果觉得有帮助，欢迎支持一下',
+      'support.desc': '这个项目在真机上跑了很多轮、修了很多 Bug，也烧了不少 Token 才完成。如果它对你有帮助，欢迎扫码支持一下作者。',
+      'support.tag1': '微信扫码',
+      'support.tag2': '金额随意',
+      'support.tag3': '感谢每一份支持',
+      'support.qrAlt': '微信支付捐赠二维码',
+      'support.qrCap': '微信扫一扫 · 感谢你的支持',
+
+      'safe.eyebrow': '05 / SAFETY & RECOVERY',
       'safe.title': '硬件红线与 RP2040 Pico 救砖',
       'safe.desc': '真机写操作仅面向具备嵌入式 Linux、ARM 逆向与硬件调试能力的开发者。以下 5 条红线与 Pico 应急链路均经真机验证；普通用户严禁刷入。',
       'safe.redline.title': '5 条不可逾越的硬件红线',
@@ -1441,7 +1523,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'safe.pico.emergencyTitle': '异常分级回滚',
       'safe.escape.title': '日常运行期免电脑逃生与熔断复位',
 
-      'wf.eyebrow': '05 / WORKFLOW & RECOVERY',
+      'wf.eyebrow': '06 / WORKFLOW & RECOVERY',
       'wf.title': 'Gate G0 → G6 安全刷入步进器',
       'wf.desc': '从主机离线校验到真机冷/暖双路径验收的 7 道门禁，每一步均给出明确放行判据与可直接执行的 PowerShell 命令；统一使用 Toolkit Fastboot 协议（stage1.bin + stage2-flash.bin）。',
       'wf.goal': '目标',
@@ -1471,6 +1553,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'nav.arch': 'Architecture',
       'nav.features': 'Features',
       'nav.gallery': 'Gallery',
+      'nav.support': 'Support',
       'nav.safety': 'Safety & Recovery',
       'nav.workflow': 'Workflow',
       'nav.repo': 'GitHub Repo',
@@ -1521,7 +1604,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
 
       'feat.eyebrow': '02 / CAPABILITIES',
       'feat.title': 'Filterable Full-Ecosystem Capability Matrix',
-      'feat.desc': 'Every capability below has been verified on real hardware, spanning core architecture, imaging & LUTs, UX & controls, wireless peripherals and anti-brick safety; each card lists its src/ modules and verification status.',
+      'feat.desc': 'The capabilities below span core architecture, imaging & LUTs, UX & controls, wireless peripherals and anti-brick safety; each card lists its src/ modules and whether it is verified on hardware or upcoming.',
       'feat.filter.all': 'All',
       'feat.filter.core': 'Core',
       'feat.filter.imaging': 'Imaging & LUT',
@@ -1534,7 +1617,8 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'feat.cat.wireless': 'Wireless & Peripherals',
       'feat.cat.safety': 'Anti-Brick Safety',
       'feat.verified': 'Verified on Hardware',
-      'feat.count': 'Showing {shown} / {total} verified capabilities',
+      'feat.upcoming': 'Upcoming / Fixing',
+      'feat.count': 'Showing {shown} / {total} capabilities (incl. upcoming)',
 
       'gal.eyebrow': '03 / GALLERY',
       'gal.title': 'Real Hardware Photo Gallery',
@@ -1549,7 +1633,16 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'gal.close': 'Close lightbox',
       'gal.lightboxHint': 'Press ESC or click the backdrop to close',
 
-      'safe.eyebrow': '04 / SAFETY & RECOVERY',
+      'support.eyebrow': '04 / SUPPORT',
+      'support.title': 'Found it helpful? Consider supporting the project',
+      'support.desc': 'This project took many real-hardware test rounds, plenty of bug fixes, and a lot of tokens to get here. If it has been useful to you, scan the QR code to support the author.',
+      'support.tag1': 'WeChat Pay',
+      'support.tag2': 'Any amount',
+      'support.tag3': 'Thank you!',
+      'support.qrAlt': 'WeChat Pay donation QR code',
+      'support.qrCap': 'Scan with WeChat · Thank you for your support',
+
+      'safe.eyebrow': '05 / SAFETY & RECOVERY',
       'safe.title': 'Hardware Redlines & RP2040 Pico Recovery',
       'safe.desc': 'Hardware writes are intended strictly for developers experienced in embedded Linux, ARM reverse engineering and hardware debugging. The 5 redlines and Pico recovery chain below are hardware-verified; end users must not flash.',
       'safe.redline.title': '5 Inviolable Hardware Redlines',
@@ -1565,7 +1658,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'safe.pico.emergencyTitle': 'Graded Rollback',
       'safe.escape.title': 'PC-Free Runtime Escape & Fuse Reset',
 
-      'wf.eyebrow': '05 / WORKFLOW & RECOVERY',
+      'wf.eyebrow': '06 / WORKFLOW & RECOVERY',
       'wf.title': 'Gate G0 → G6 Safe Flash Stepper',
       'wf.desc': 'Seven gates from offline host verification to cold/warm dual-path hardware acceptance. Each gate lists explicit pass criteria and runnable PowerShell commands using the unified Toolkit Fastboot protocol (stage1.bin + stage2-flash.bin).',
       'wf.goal': 'Goal',
@@ -1759,6 +1852,16 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   var FILTERS = ['all', 'core', 'imaging', 'ux', 'wireless', 'safety'];
 
   var FEATURES = [
+    {
+      cat: 'core',
+      status: 'upcoming',
+      title: { zh: '免 Pico 纯 USB 首次刷入固化（H9）', en: 'Pico-Free Pure-USB First-Time Solidification (H9)' },
+      desc: {
+        zh: '即将上新 / 修复中的核心能力：不依赖 RP2040 Pico BootROM 注入器，仅通过纯 USB 完成首次 H8 固化与无损还原。目前已完成离线套件与底层盲点审计，仍处于研究修复阶段；在稳定发布前，首次固化请继续使用 Pico 硬件兜底。',
+        en: 'Upcoming / in-progress core capability: first-time H8 solidification and lossless restore over pure USB, without the RP2040 Pico BootROM injector. The offline kit and low-level blind-spot audit are complete; it is still under investigation and fixes, so keep using the Pico hardware fallback until it is released as stable.'
+      },
+      modules: ['astra_usb_v4_tx.c', 'build_usb_v4_tx.py', 'usb_v4_deploy.py']
+    },
     {
       cat: 'core',
       title: { zh: '四代宿主纯内存热接管（RAM-Live）', en: 'Pure-RAM Gen 4 Host Takeover (RAM-Live)' },
@@ -2402,6 +2505,7 @@ finally:
 
   var COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
   var CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>';
+  var CLOCK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';;
   var CHEVRON_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var EXTERNAL_ICON = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5h5v5M19 5l-9 9M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>';
 
@@ -2546,9 +2650,10 @@ finally:
     var grid = $('feature-grid');
     grid.innerHTML = FEATURES.map(function (f) {
       var mods = f.modules.map(function (m) { return '<code>' + esc(m) + '</code>'; }).join('');
-      return '<article class="feature-card" data-cat="' + f.cat + '">' +
+      var upcoming = f.status === 'upcoming';
+      return '<article class="feature-card' + (upcoming ? ' is-upcoming' : '') + '" data-cat="' + f.cat + '">' +
         '<div class="feature-top"><span class="cat-tag">' + esc(t('feat.cat.' + f.cat)) + '</span>' +
-        '<span class="status-badge">' + CHECK_ICON + esc(t('feat.verified')) + '</span></div>' +
+        '<span class="status-badge' + (upcoming ? ' upcoming' : '') + '">' + (upcoming ? CLOCK_ICON : CHECK_ICON) + esc(t(upcoming ? 'feat.upcoming' : 'feat.verified')) + '</span></div>' +
         '<h3>' + esc(tr(f.title)) + '</h3>' +
         '<p>' + esc(tr(f.desc)) + '</p>' +
         '<div class="module-list">' + mods + '</div>' +
