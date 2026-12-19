@@ -114,42 +114,39 @@ static int rl_r77_heal_vdf_port(const char *why) {
     static const uint8_t sig_gp[8]  = { 0xf8u, 0xb5u, 0x00u, 0xafu, 0x10u, 0x4cu, 0x11u, 0x4bu };
     static const uint8_t sig_lk[8]  = { 0x80u, 0xb5u, 0x08u, 0x30u, 0x00u, 0xafu, 0xbdu, 0xe8u };
     static const uint8_t sig_ud[8]  = { 0x2du, 0xe9u, 0xf0u, 0x41u, 0x00u, 0xafu, 0x04u, 0x46u };
+    static const uint8_t sig_cn[8]  = { 0x80u, 0xb5u, 0x82u, 0xb0u, 0x00u, 0xafu, 0x00u, 0xf1u };
     static const uint8_t sig_cas[8] = { 0x2du, 0xe9u, 0xf0u, 0x41u, 0x82u, 0xb0u, 0x04u, 0x46u };
     if (memcmp((const void *)(ob5 + 0x0011f6e0u), sig_gp, 8u) != 0) return 0;
     void *port = ((void *(*)(void))((ob5 + 0x0011f6e0u) | 1u))();
-    if (!port) return 0;
-    uint32_t st_pre = *(const volatile uint32_t *)((uintptr_t)port + 0x58u);
-    if (st_pre == 0u) return 0;
+    uint32_t st_pre = port ? *(const volatile uint32_t *)((uintptr_t)port + 0x58u) : 0u;
+    int only_s1 = (why && why[0] == 'o');
+    if (st_pre == 0u || (only_s1 && st_pre != 1u)) return 0;
     void *stdosd = __atomic_load_n(&g_rl_r77_last_stdosd, __ATOMIC_ACQUIRE);
-    if (stdosd && memcmp((const void *)(ob5 + 0x00122786u), sig_lk, 8u) == 0 && memcmp((const void *)(ob5 + 0x00122964u), sig_ud, 8u) == 0) {
+    if (only_s1 && stdosd && memcmp((const void *)(ob5 + 0x00122a12u), sig_cn, 8u) == 0) {
+        ((void (*)(void *))((ob5 + 0x00122a12u) | 1u))(stdosd);
+    } else if (!only_s1 && stdosd && memcmp((const void *)(ob5 + 0x00122786u), sig_lk, 8u) == 0 && memcmp((const void *)(ob5 + 0x00122964u), sig_ud, 8u) == 0) {
         ((void (*)(void *))((ob5 + 0x00122786u) | 1u))(stdosd);
         ((void (*)(void *))((ob5 + 0x00122964u) | 1u))(stdosd);
     }
     uint32_t st_mid = *(const volatile uint32_t *)((uintptr_t)port + 0x58u);
     if (st_mid != 0u && memcmp((const void *)(ob5 + 0x00125a30u), sig_cas, 8u) == 0)
         ((void (*)(void *, uint32_t, uint32_t))((ob5 + 0x00125a30u) | 1u))(port, st_mid, 0u);
-    uint32_t st_post = *(const volatile uint32_t *)((uintptr_t)port + 0x58u);
-    __atomic_store_n(&g_rl_vdf_force_once, 1u, __ATOMIC_RELEASE);
-    __atomic_store_n(&g_rl_ge_need_present, 3u, __ATOMIC_RELEASE);
-    __atomic_store_n(&g_rl_vdf_pcm_burst, 2u, __ATOMIC_RELEASE);
-    uint32_t n = __sync_add_and_fetch(&g_rl_r77_port_heal_cnt, 1u);
-    if (n <= 32u || (n % 50u) == 0u)
+    if (!only_s1) {
+        __atomic_store_n(&g_rl_vdf_force_once, 1u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rl_ge_need_present, 3u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rl_vdf_pcm_burst, 2u, __ATOMIC_RELEASE);
+    }
+    uint32_t st_post = *(const volatile uint32_t *)((uintptr_t)port + 0x58u), n = __sync_add_and_fetch(&g_rl_r77_port_heal_cnt, 1u);
+    if (n <= (only_s1 ? 12u : 32u) || (n % (only_s1 ? 200u : 50u)) == 0u)
         logf_("RL_R77_VDF_PORT_HEAL #%u [%s]: port=%p stdosd=%p state=%u->%u", n, why ? why : "?", port, stdosd, st_pre, st_post);
     return 1;
 }
 
 static int rl_r77_filter_grm_chk(int orig_rc) {
-    if (orig_rc == 0) { __atomic_store_n(&g_rl_r77_busy_since_ms, 0ULL, __ATOMIC_RELAXED); return 0; }
-    uint64_t now = g5_msec_now(), since = __atomic_load_n(&g_rl_r77_busy_since_ms, __ATOMIC_RELAXED);
-    uint64_t last_u = __atomic_load_n(&g_rl_r77_last_upd_ms, __ATOMIC_RELAXED);
-    if (since == 0ULL || (last_u > since && last_u <= now)) {
-        __atomic_store_n(&g_rl_r77_busy_since_ms, (last_u > 0ULL && last_u <= now) ? last_u : now, __ATOMIC_RELAXED);
-        return orig_rc;
-    }
-    if (now > since && (now - since) >= 180ULL) {
-        __atomic_store_n(&g_rl_r77_busy_since_ms, 0ULL, __ATOMIC_RELAXED);
-        if (rl_r77_heal_vdf_port("grm_chk_180ms")) return 0;
-    }
+    if (orig_rc == 0 || rl_r77_heal_vdf_port("orphan_s1")) { __atomic_store_n(&g_rl_r77_busy_since_ms, 0ULL, __ATOMIC_RELAXED); return 0; }
+    uint64_t now = g5_msec_now(), since = __atomic_load_n(&g_rl_r77_busy_since_ms, __ATOMIC_RELAXED), last_u = __atomic_load_n(&g_rl_r77_last_upd_ms, __ATOMIC_RELAXED);
+    if (since == 0ULL || (last_u > since && last_u <= now)) { __atomic_store_n(&g_rl_r77_busy_since_ms, (last_u > 0ULL && last_u <= now) ? last_u : now, __ATOMIC_RELAXED); return orig_rc; }
+    if (now > since && (now - since) >= 180ULL) { __atomic_store_n(&g_rl_r77_busy_since_ms, 0ULL, __ATOMIC_RELAXED); if (rl_r77_heal_vdf_port("grm_chk_180ms")) return 0; }
     return orig_rc;
 }
 

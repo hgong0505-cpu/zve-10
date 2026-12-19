@@ -509,21 +509,12 @@ def cmd_patch(args: list):
             return 1
         ret, _ = cmd_check(subargs[0])
         return ret
-    elif subcmd == "apply":
-        if not subargs:
-            print("用法: cam.py patch apply <recipe_name> [--confirm]")
-            return 1
-        return cmd_apply(subargs[0], confirm=confirm)
-    elif subcmd == "revert":
-        if not subargs:
-            print("用法: cam.py patch revert <recipe_name> [--confirm]")
-            return 1
-        return cmd_revert(subargs[0], confirm=confirm)
-    elif subcmd in ("write", "writer"):
-        if len(subargs) < 3:
-            print("用法: cam.py patch write <target_file> <offset> <hex_string_or_filepath> [--confirm]")
-            return 1
-        return cmd_write(subargs[0], subargs[1], subargs[2], confirm=confirm)
+    elif subcmd in ("apply", "revert", "write", "writer"):
+        print(
+            f"FAIL | F_LEGACY_PATCH_ENGINE_LOCKED: patch_engine.py '{subcmd}' (在线 remount,rw /usr) "
+            "已永久硬锁禁用！请改用: python astra_usb.py install --confirm 或 restore --confirm"
+        )
+        return 2
     elif subcmd in ("build-writer", "build"):
         return cmd_build_writer()
     else:

@@ -4914,17 +4914,133 @@ static void g4_handoff_real_device(void)
 #ifdef ZVE10_RAMLIVE
 static volatile uint32_t g_rl_ge_need_present  = 0u;
 static volatile uint32_t g_rl_vdf_force_once   = 0u;
+static volatile uint32_t g_rl_vdf_pcm_burst    = 0u;
 static volatile uint32_t g_rl_r38_panel_open   = 0u;
 static volatile uint32_t g_rl_r38_comp_vis     = 0u;
 static volatile uint32_t g_rl_r38_stdosd_valid = 0u;
 static volatile uint32_t g_rl_r38_closing_draw = 0u;
 static volatile uint64_t g_rl_r58_touch_wake_ms = 0ULL;
+static volatile uint64_t g_rl_last_drawfb_end_ms = 0ULL;
+static volatile uint32_t g_rl_last_drawfb_dt_ms  = 0u;
+static volatile uint32_t g_rl_h13_drain_active   = 0u;
+static volatile uint32_t g_rl_h13_drain_skips    = 0u;
+static volatile uint32_t g_rl_h13_drain_done     = 0u;
+static volatile uint32_t g_rl_h13_drain_msgs     = 0u;
 static void *volatile    g_rl_r38_active_lyr   = NULL;
 static void rl_r38_ui_frame_tick(void *ge, uint32_t done_cnt);
 static int  rl_r38_ui_key_filter(uint32_t code, int st, uint32_t prev);
 static volatile uint32_t g_rl_r77_panel_sleeping;
 static int  rl_r79_on_infra_ev(void *ev_ptr);
 static void rl_r79_on_diag_ev(const void *ev_ptr);
+
+typedef struct {
+    uint32_t  mask;
+    uintptr_t last_rc;
+    uint64_t  last_ms;
+    uint8_t   resp[16];
+    uint8_t   resp_len;
+    uint8_t   val;
+    uint8_t   valid;
+} rl_h13_4049_slot_t;
+
+static pthread_mutex_t    g_rl_h13_4049_mtx = PTHREAD_MUTEX_INITIALIZER;
+static rl_h13_4049_slot_t g_rl_h13_4049_slots[8];
+static volatile uint32_t  g_rl_h13_4049_sup_cnt = 0u;
+
+static inline void rl_h13_4049_reset(void)
+{
+    pthread_mutex_lock(&g_rl_h13_4049_mtx);
+    memset(g_rl_h13_4049_slots, 0, sizeof(g_rl_h13_4049_slots));
+    pthread_mutex_unlock(&g_rl_h13_4049_mtx);
+}
+
+static inline int rl_h13_4049_try_coalesce(uintptr_t qid, const uint8_t *pkt, uint32_t len,
+                                           uintptr_t a4, uintptr_t a5, uint32_t scr, uintptr_t *out_rc)
+{
+    if (qid != 0x00040193u || !pkt || len != 13u || pkt[0] != 5u) return 0;
+    uint16_t cmd = (uint16_t)pkt[2] | ((uint16_t)pkt[3] << 8);
+    if (cmd != 0x4049u) return 0;
+    uint32_t mask = (uint32_t)pkt[8] | ((uint32_t)pkt[9] << 8) |
+                    ((uint32_t)pkt[10] << 16) | ((uint32_t)pkt[11] << 24);
+    uint8_t  val   = pkt[12];
+    uint64_t now   = g5_msec_now();
+    uint32_t burst = __atomic_load_n(&g_rl_vdf_pcm_burst, __ATOMIC_ACQUIRE);
+    uint32_t s2    = __atomic_load_n(&g_rl_r40_s2_held, __ATOMIC_ACQUIRE);
+    int hit = 0;
+    uintptr_t hit_rc = 0u;
+    uint8_t cached_resp[16];
+    uint8_t cached_len = 0u;
+
+    pthread_mutex_lock(&g_rl_h13_4049_mtx);
+    for (unsigned i = 0u; i < 8u; ++i) {
+        if (g_rl_h13_4049_slots[i].valid && g_rl_h13_4049_slots[i].mask == mask) {
+            int same_val = (g_rl_h13_4049_slots[i].val == val && burst == 0u && s2 == 0u);
+            int pingpong = ((mask == 0x00008000u || mask == 0x00200000u) &&
+                            scr == 0u && burst == 0u && s2 == 0u &&
+                            now >= g_rl_h13_4049_slots[i].last_ms &&
+                            (now - g_rl_h13_4049_slots[i].last_ms) < 250ULL);
+            if (same_val || pingpong) {
+                hit = 1;
+                hit_rc = g_rl_h13_4049_slots[i].last_rc;
+                cached_len = g_rl_h13_4049_slots[i].resp_len;
+                if (cached_len > 0u) memcpy(cached_resp, g_rl_h13_4049_slots[i].resp, cached_len);
+            }
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_rl_h13_4049_mtx);
+    if (!hit) return 0;
+    if (a4 >= 0x10000u && a4 < 0xc0000000u && a5 > 0u && a5 <= 64u) {
+        memset((void *)a4, 0, (size_t)a5);
+        if (cached_len > 0u) {
+            size_t n = (cached_len < a5) ? (size_t)cached_len : (size_t)a5;
+            memcpy((void *)a4, cached_resp, n);
+        }
+    }
+    uint32_t sup = __sync_add_and_fetch(&g_rl_h13_4049_sup_cnt, 1u);
+    if (sup == 1u || (sup % 500u) == 0u) {
+        logf_("RL_H13_IPC49_STAT: suppressed=%u scr=0x%x mask=0x%x val=%u",
+              (unsigned)sup, (unsigned)scr, (unsigned)mask, (unsigned)val);
+    }
+    if (out_rc) *out_rc = hit_rc;
+    return 1;
+}
+
+static inline void rl_h13_4049_commit(uintptr_t qid, const uint8_t *pkt, uint32_t len,
+                                      uintptr_t a4, uintptr_t a5, uintptr_t rc)
+{
+    if (qid != 0x00040193u || !pkt || len != 13u || pkt[0] != 5u) return;
+    uint32_t mask = (uint32_t)pkt[8] | ((uint32_t)pkt[9] << 8) |
+                    ((uint32_t)pkt[10] << 16) | ((uint32_t)pkt[11] << 24);
+    uint8_t  val = pkt[12];
+    uint64_t now = g5_msec_now();
+    pthread_mutex_lock(&g_rl_h13_4049_mtx);
+    unsigned dst = 0u;
+    int found = 0;
+    for (unsigned i = 0u; i < 8u; ++i) {
+        if (g_rl_h13_4049_slots[i].valid && g_rl_h13_4049_slots[i].mask == mask) {
+            dst = i; found = 1; break;
+        }
+    }
+    if (!found) {
+        for (unsigned i = 0u; i < 8u; ++i) {
+            if (!g_rl_h13_4049_slots[i].valid) { dst = i; found = 1; break; }
+            if (g_rl_h13_4049_slots[i].last_ms < g_rl_h13_4049_slots[dst].last_ms) dst = i;
+        }
+    }
+    g_rl_h13_4049_slots[dst].mask     = mask;
+    g_rl_h13_4049_slots[dst].val      = val;
+    g_rl_h13_4049_slots[dst].last_rc  = rc;
+    g_rl_h13_4049_slots[dst].last_ms  = now;
+    g_rl_h13_4049_slots[dst].resp_len = 0u;
+    if (a4 >= 0x10000u && a4 < 0xc0000000u && a5 > 0u) {
+        uint8_t n = (a5 <= 16u) ? (uint8_t)a5 : 16u;
+        memcpy(g_rl_h13_4049_slots[dst].resp, (const void *)a4, n);
+        g_rl_h13_4049_slots[dst].resp_len = n;
+    }
+    g_rl_h13_4049_slots[dst].valid    = 1u;
+    pthread_mutex_unlock(&g_rl_h13_4049_mtx);
+}
 #endif
 
 static void real_ob5_draw_framebuffer(void *ge)
@@ -4939,12 +5055,27 @@ static void real_ob5_draw_framebuffer(void *ge)
         return;
     }
 #ifdef ZVE10_RAMLIVE
+    uint32_t pre_panel = (__atomic_load_n(&g_rl_r38_panel_open, __ATOMIC_ACQUIRE) != 0u ||
+                          __atomic_load_n(&g_rl_r38_closing_draw, __ATOMIC_ACQUIRE) != 0u) ? 1u : 0u;
     rl_r38_ui_frame_tick(ge, __atomic_load_n(&g_real_drawfb_done_cnt, __ATOMIC_RELAXED));
     uint64_t t_dfb0 = g5_msec_now();
 #endif
     g_real_orig_ob5_drawfb(ge);
 #ifdef ZVE10_RAMLIVE
-    rl_r20_perf_on_drawfb((uint32_t)(g5_msec_now() - t_dfb0));
+    uint64_t t_dfb1 = g5_msec_now();
+    uint32_t dt_dfb = (t_dfb1 >= t_dfb0) ? (uint32_t)(t_dfb1 - t_dfb0) : 0u;
+    __atomic_store_n(&g_rl_last_drawfb_dt_ms, dt_dfb, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_rl_last_drawfb_end_ms, t_dfb1, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_rl_h13_drain_active, 0u, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_rl_h13_drain_skips, 0u, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_rl_h13_drain_done, 0u, __ATOMIC_RELEASE);
+    if (pre_panel != 0u ||
+        __atomic_load_n(&g_rl_r38_panel_open, __ATOMIC_ACQUIRE) != 0u ||
+        __atomic_load_n(&g_rl_r38_closing_draw, __ATOMIC_ACQUIRE) != 0u) {
+        __atomic_store_n(&g_rl_ge_need_present, 2u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rl_vdf_force_once, 1u, __ATOMIC_RELEASE);
+    }
+    rl_r20_perf_on_drawfb(dt_dfb);
 #endif
     uint32_t done = __sync_add_and_fetch(&g_real_drawfb_done_cnt, 1u);
     g4sched_on_frame_drawn(done);
@@ -4956,7 +5087,7 @@ static void real_ob5_draw_framebuffer(void *ge)
 static uintptr_t real_ob5_rm_present(uintptr_t a, uintptr_t b, uintptr_t c, uintptr_t d)
 {
     /* 修复合屏 UI 反向：严格限制仅在 b == 0x8 (UI/OSD 硬件图层) 时操作，严禁篡改 b != 0x8 (取景视频层)，
-     * 并记录原始翻转位 desc[5]&3 变化以便真机自拍翻转屏取证 */
+     * 并记录原始翻转位 desc[5]&3 变化以便真机自拍翻转屏取证；H13-B: 剥离千赫兹图元提交伪置位，根除 orphan_s1 */
     if (a && b == 0x8u) {
         uint32_t *desc = (uint32_t *)a;
         uint32_t raw_flip = desc[5] & 0x3u;
@@ -4972,13 +5103,6 @@ static uintptr_t real_ob5_rm_present(uintptr_t a, uintptr_t b, uintptr_t c, uint
     }
     uint32_t seq = __sync_add_and_fetch(&g_real_present_cnt, 1u);
     uintptr_t rc = g_real_orig_ob5_present(a, b, c, d);
-#ifdef ZVE10_RAMLIVE
-    if (b == 0x8u) {
-        /* 判据：UI/OSD 层完成 GPU 渲染交换 GRM 双缓冲后统一置位待送显，确保下一 tick 必走 StdOsd::send_update+exec 平衡锁计数 */
-        __atomic_store_n(&g_rl_ge_need_present, 2u, __ATOMIC_RELEASE);
-        __atomic_store_n(&g_rl_vdf_force_once, 1u, __ATOMIC_RELEASE);
-    }
-#endif
     if (seq <= 3u || (seq % 10000u) == 0u) {
         logf_("REAL_RM_PRESENT #%u: a=0x%lx b=0x%lx rc=0x%lx",
               seq, (unsigned long)a, (unsigned long)b, (unsigned long)rc);

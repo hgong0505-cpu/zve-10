@@ -1151,7 +1151,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
         <div class="metric-card">
           <div class="metric-value">64</div>
           <div class="metric-label" data-i18n="metric.3.label">模块 · 纯内存引导器 appFwBoot_ramlive.so</div>
-          <div class="metric-sub" data-i18n="metric.3.sub">446,272 B · ARMv7 Thumb-2 · GLIBC_2.4 · 零 /setting 写盘</div>
+          <div class="metric-sub" data-i18n="metric.3.sub">450,624 B · ARMv7 Thumb-2 · GLIBC_2.4 · 零 /setting 写盘</div>
         </div>
         <div class="metric-card">
           <div class="metric-value">0 B</div>
@@ -1359,8 +1359,12 @@ h1,h2,h3,h4{letter-spacing:-.015em}
     <div class="container">
       <div class="section-head">
         <div class="eyebrow" data-i18n="wf.eyebrow">06 / WORKFLOW &amp; RECOVERY</div>
-        <h2 data-i18n="wf.title">Gate G0 → G6 安全刷入步进器</h2>
-        <p class="section-desc" data-i18n="wf.desc">从主机离线校验到真机冷/暖双路径验收的 7 道门禁，每一步均给出明确放行判据与可直接执行的 PowerShell 命令；统一使用 Toolkit Fastboot 协议（stage1.bin + stage2-flash.bin）。</p>
+        <h2 data-i18n="wf.title">免 Pico 纯 USB 一键引导与 Gate G0 → G6 硬件兜底</h2>
+        <p class="section-desc" data-i18n="wf.desc">日常刷入、热更新与无损还原推荐直接使用免 Pico / 免 Zig 纯 USB 统一入口 astra_usb.py（支持直接复制下方提示词交给 AI Agent 全程防踩坑引导）；下方步进器保留 RP2040 Pico Fastboot 差量刷写与底层救砖规程。</p>
+      </div>
+      <div id="agent-usb-card" style="margin-bottom:26px"></div>
+      <div class="subsection-head">
+        <h3 data-i18n="wf.picoStepperTitle">进阶硬件兜底：RP2040 Pico Fastboot 步进器（Gate G0 → G6）</h3>
       </div>
       <div class="stepper-wrap">
         <div class="stepper" id="stepper" role="tablist" aria-label="Flash gates"></div>
@@ -1449,7 +1453,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'metric.2.label': '款 · 硬件 3D LUT 胶片滤镜 + YAP 颗粒',
       'metric.2.sub': '3 包按需流式加载：56 + 12 + 10 款，单条 2604 B',
       'metric.3.label': '模块 · 纯内存引导器 appFwBoot_ramlive.so',
-      'metric.3.sub': '446,272 B · ARMv7 Thumb-2 · GLIBC_2.4 · 零 /setting 写盘',
+      'metric.3.sub': '450,624 B · ARMv7 Thumb-2 · GLIBC_2.4 · 零 /setting 写盘',
       'metric.4.label': 'WBI1 0x2C000 / /setting / libObj.so 零修改',
       'metric.4.sub': 'libObj.so 与 viewUnified2.so 保持 100% 原厂 SHA-256',
 
@@ -1478,7 +1482,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
 
       'feat.eyebrow': '02 / CAPABILITIES',
       'feat.title': '可筛选全生态能力矩阵',
-      'feat.desc': '以下能力覆盖核心架构、影像与 LUT、触控与操控、无线外设与防砖安全五大维度；每张卡片标注对应的 src/ 模块，以及真机实测 PASS 或即将上新状态。',
+      'feat.desc': '以下能力均已通过真机实测，覆盖核心架构、影像与 LUT、触控与操控、无线外设与防砖安全五大维度；每张卡片标注对应的源码或工具模块。',
       'feat.filter.all': '全部 (All)',
       'feat.filter.core': '核心架构 (Core)',
       'feat.filter.imaging': '影像与 LUT (Imaging)',
@@ -1492,7 +1496,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'feat.cat.safety': '防砖安全 · Safety',
       'feat.verified': '真机实测 PASS',
       'feat.upcoming': '即将上新 / 修复中',
-      'feat.count': '显示 {shown} / {total} 项能力（含即将上新）',
+      'feat.count': '显示 {shown} / {total} 项真机实测能力',
 
       'gal.eyebrow': '03 / GALLERY',
       'gal.title': '真机实拍画廊',
@@ -1535,8 +1539,9 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'safe.escape.title': '日常运行期免电脑逃生与熔断复位',
 
       'wf.eyebrow': '06 / WORKFLOW & RECOVERY',
-      'wf.title': 'Gate G0 → G6 安全刷入步进器',
-      'wf.desc': '从主机离线校验到真机冷/暖双路径验收的 7 道门禁，每一步均给出明确放行判据与可直接执行的 PowerShell 命令；统一使用 Toolkit Fastboot 协议（stage1.bin + stage2-flash.bin）。',
+      'wf.title': '免 Pico 纯 USB 一键引导与 Gate G0 → G6 硬件兜底',
+      'wf.desc': '日常刷入、热更新与无损还原推荐直接使用免 Pico / 免 Zig 纯 USB 统一入口 astra_usb.py（支持直接复制下方提示词交给 AI Agent 全程防踩坑引导）；下方步进器保留 RP2040 Pico Fastboot 差量刷写与底层救砖规程。',
+      'wf.picoStepperTitle': '进阶硬件兜底：RP2040 Pico Fastboot 步进器（Gate G0 → G6）',
       'wf.goal': '目标',
       'wf.criteria': '放行判据',
       'wf.commands': 'PowerShell 命令',
@@ -1586,7 +1591,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'metric.2.label': 'Hardware 3D LUT film looks + YAP grain',
       'metric.2.sub': '3 packs streamed on demand: 56 + 12 + 10 looks, 2604 B each',
       'metric.3.label': 'modules in pure-RAM booter appFwBoot_ramlive.so',
-      'metric.3.sub': '446,272 B · ARMv7 Thumb-2 · GLIBC_2.4 · zero /setting writes',
+      'metric.3.sub': '450,624 B · ARMv7 Thumb-2 · GLIBC_2.4 · zero /setting writes',
       'metric.4.label': 'Zero changes to WBI1 0x2C000 / /setting / libObj.so',
       'metric.4.sub': 'libObj.so and viewUnified2.so keep 100% stock SHA-256',
 
@@ -1615,7 +1620,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
 
       'feat.eyebrow': '02 / CAPABILITIES',
       'feat.title': 'Filterable Full-Ecosystem Capability Matrix',
-      'feat.desc': 'The capabilities below span core architecture, imaging & LUTs, UX & controls, wireless peripherals and anti-brick safety; each card lists its src/ modules and whether it is verified on hardware or upcoming.',
+      'feat.desc': 'All capabilities below are verified on real hardware across core architecture, imaging & LUTs, UX & controls, wireless peripherals and anti-brick safety; each card lists its corresponding modules.',
       'feat.filter.all': 'All',
       'feat.filter.core': 'Core',
       'feat.filter.imaging': 'Imaging & LUT',
@@ -1629,7 +1634,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'feat.cat.safety': 'Anti-Brick Safety',
       'feat.verified': 'Verified on Hardware',
       'feat.upcoming': 'Upcoming / Fixing',
-      'feat.count': 'Showing {shown} / {total} capabilities (incl. upcoming)',
+      'feat.count': 'Showing {shown} / {total} hardware-verified capabilities',
 
       'gal.eyebrow': '03 / GALLERY',
       'gal.title': 'Real Hardware Photo Gallery',
@@ -1672,8 +1677,9 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'safe.escape.title': 'PC-Free Runtime Escape & Fuse Reset',
 
       'wf.eyebrow': '06 / WORKFLOW & RECOVERY',
-      'wf.title': 'Gate G0 → G6 Safe Flash Stepper',
-      'wf.desc': 'Seven gates from offline host verification to cold/warm dual-path hardware acceptance. Each gate lists explicit pass criteria and runnable PowerShell commands using the unified Toolkit Fastboot protocol (stage1.bin + stage2-flash.bin).',
+      'wf.title': 'Pico-Free Pure-USB Guided Workflow & Gate G0 → G6 Fallback',
+      'wf.desc': 'For everyday installation, hot-updates and lossless factory restore, use the Pico-free / Zig-free pure-USB entry astra_usb.py (or copy the AI Agent prompt below for step-by-step pitfall protection). The Gate G0 → G6 stepper below remains available for RP2040 Pico Fastboot hardware recovery.',
+      'wf.picoStepperTitle': 'Hardware Fallback: RP2040 Pico Fastboot Stepper (Gate G0 → G6)',
       'wf.goal': 'Goal',
       'wf.criteria': 'Pass Criteria',
       'wf.commands': 'PowerShell Commands',
@@ -1832,32 +1838,32 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   var COMPARE = [
     {
       tone: 'ok',
-      tag: { zh: '推荐 · H8', en: 'Recommended · H8' },
-      title: { zh: '5 分片差量刷入', en: '5-chunk differential flash' },
-      stat: '1.25 MiB · 28 KiB dirty',
+      tag: { zh: '首选推荐 · H9 纯 USB', en: 'Recommended · H9 Pure USB' },
+      title: { zh: '免 Pico / 免 Zig 纯 USB 6 级固化', en: 'Pico-Free & Zig-Free 6-Rank Pure USB' },
+      stat: '48 KiB O_DIRECT · 12 pages',
       desc: {
-        zh: '仅 5 × 256 KiB Sparse 传输（1.25 MiB），覆盖 28 个脏块；离线洁净 ext2 镜像经 V01..V08 全盘校验，冷/暖双路径一致；其余 1,195 个原厂分片零触碰。',
-        en: 'Only 5 × 256 KiB Sparse transfers (1.25 MiB) covering 28 dirty blocks. The offline clean ext2 image passes V01..V08 full verification and behaves identically on cold and warm boots; 1,195 factory chunks stay untouched.'
+        zh: '无需硬件注入器与编译器：astra_usb.py 自动完成 O_DIRECT 防脑裂原厂金库封存、动态合成专属 12 页事务包、/usr 只读态正序 6 级防撕裂写入与逆序对称还原，并经过整盘 300 MiB SHA-256 终审。',
+        en: 'No hardware injector or compiler needed: astra_usb.py runs O_DIRECT anti-split-brain factory vault backup, synthesizes a device-bound 12-page bundle, commits 6 tear-safe O_DIRECT ranks on read-only /usr, and supports symmetric restore with 300 MiB SHA-256 verification.'
       }
     },
     {
       tone: 'neutral',
-      tag: { zh: '可行但慢', en: 'Safe but slow' },
-      title: { zh: '传统整盘重写', en: 'Traditional full-partition rewrite' },
-      stat: '300 MiB · ~1m18s',
+      tag: { zh: '硬件兜底 · H8 Fastboot', en: 'Hardware Fallback · H8 Fastboot' },
+      title: { zh: 'RP2040 Pico 5 分片差量 / 整盘救砖', en: 'RP2040 Pico 5-Chunk / Full Recovery' },
+      stat: '1.25 MiB Sparse / 300 MiB',
       desc: {
-        zh: '写入整个 300 MiB /usr 镜像（约 40 秒写入 + 38 秒整盘回读校验，合计约 1 分 18 秒）；同样保护 WBI1 0x2C000，但 USB 长会话暴露窗口更大。',
-        en: 'Writes the entire 300 MiB /usr image (~40 s write + ~38 s full readback verify, about 1m18s total). It still protects WBI1 0x2C000, but keeps the USB session exposed for much longer.'
+        zh: '通过 Pico 开漏串口注入 stage1.bin 进入 Fastboot 18D1:4EE0，支持 5 × 256 KiB 差量刷入或约 1 分 19 秒整盘写回原厂 nflasha15.bin，作为 /usr 异常时的底层硬件救砖兜底。',
+        en: 'Injects stage1.bin via Pico open-drain UART into Fastboot 18D1:4EE0 for 5 × 256 KiB differential flashing or ~1m19s full 300 MiB factory nflasha15.bin recovery when the system cannot boot.'
       }
     },
     {
       tone: 'danger',
-      tag: { zh: '严禁 · 已废弃', en: 'Forbidden · deprecated' },
+      tag: { zh: '严禁 · 已硬锁拦截', en: 'Forbidden · Hard-Locked' },
       title: { zh: '在线 remount,rw 原地补丁', en: 'Online remount,rw in-place patching' },
-      stat: '0 B valid · unsafe',
+      stat: 'rc=2 LOCKED · unsafe',
       desc: {
-        zh: 'WBI1 暖启动快照会覆盖旧 ext2 超级块/位图缓存，且冷启动 /sbin/init 对 ext2 无 e2fsck 自愈；修改 WBI1 驻留的 libObj.so 会在冷启动早期触发 500ms 看门狗重启环。',
-        en: 'The WBI1 warm-boot snapshot restores stale ext2 superblock/bitmap caches, and cold-boot /sbin/init runs no e2fsck for ext2; patching the WBI1-resident libObj.so trips the 500 ms watchdog reboot loop during early cold boot.'
+        zh: 'WBI1 暖启动快照会覆盖旧 ext2 超级块/位图缓存，修改 WBI1 驻留的 libObj.so 会触发 500ms 看门狗重启环；仓库全部 12 处历史高危写入口已在代码层硬锁拦截。',
+        en: 'The WBI1 warm-boot snapshot restores stale ext2 superblock/bitmap caches, and patching WBI1-resident libObj.so trips the 500 ms watchdog reboot loop; all 12 legacy write entry points are hard-locked (rc=2).' 
       }
     }
   ];
@@ -1867,13 +1873,12 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   var FEATURES = [
     {
       cat: 'core',
-      status: 'upcoming',
-      title: { zh: '免 Pico 纯 USB 首次刷入固化（H9）', en: 'Pico-Free Pure-USB First-Time Solidification (H9)' },
+      title: { zh: '免 Pico / 免 Zig 纯 USB 四步固化与对称还原（H9）', en: 'Pico-Free & Zig-Free Pure-USB Solidification & Restore (H9)' },
       desc: {
-        zh: '即将上新 / 修复中的核心能力：不依赖 RP2040 Pico BootROM 注入器，仅通过纯 USB 完成首次 H8 固化与无损还原。目前已完成离线套件与底层盲点审计，仍处于研究修复阶段；在稳定发布前，首次固化请继续使用 Pico 硬件兜底。',
-        en: 'Upcoming / in-progress core capability: first-time H8 solidification and lossless restore over pure USB, without the RP2040 Pico BootROM injector. The offline kit and low-level blind-spot audit are complete; it is still under investigation and fixes, so keep using the Pico hardware fallback until it is released as stable.'
+        zh: '内置 8 件零专有字节 ARMv7 预编译载荷：一根普通 USB-C 线通过 astra_usb.py 完成纯 Python BYOF 导入、O_DIRECT 防脑裂金库锁定、专属 12 页 AV4B0001 动态合成、6 级防撕裂固化（默认 c1_v4_idx=63 单按 C1 直达）与逆序 100% 原厂还原。',
+        en: 'Ships 8 zero-proprietary-byte MIT ARMv7 binaries: a standard USB-C cable and astra_usb.py handle pure-Python BYOF import, O_DIRECT factory vault sealing, device-bound 12-page AV4B0001 synthesis, 6-rank tear-safe install (default c1_v4_idx=63 single-press C1) and 100% symmetric factory restore.'
       },
-      modules: ['astra_usb_v4_tx.c', 'build_usb_v4_tx.py', 'usb_v4_deploy.py']
+      modules: ['astra_usb.py', 'astra_usb_v4_tx.c', 'astra_odirect_dump.c', 'AGENTS.md']
     },
     {
       cat: 'core',
@@ -2883,6 +2888,130 @@ finally:
   /* =========================================================
    * 14. Language switching & events
    * ========================================================= */
+  var AGENT_USB_DATA = {
+    badge: 'PURE USB · AI AGENT',
+    title: {
+      zh: '首选推荐：免 Pico / 免 Zig 纯 USB 四步闭环 & AI Agent 一键防踩坑提示词',
+      en: 'Recommended: Pico-Free & Zig-Free Pure-USB 4-Step Workflow & AI Agent Prompt'
+    },
+    leftTitle: { zh: '关键防踩坑铁律（AGENTS.md）', en: 'Critical Pitfall Guards (AGENTS.md)' },
+    leftItems: [
+      {
+        zh: '固件须为 Sony ZV-E10 官方 FW 2.03（30110_06.2026060501），电量 ≥ 50%，USB 设为「大容量存储」；开机插线前切勿按 Fn 或 C1（保持 MAPS_V4_HITS=0）。',
+        en: 'Requires Sony ZV-E10 official FW 2.03 (30110_06.2026060501), battery >= 50%, USB = Mass Storage; do NOT press Fn or C1 after power-on before plugging USB (keeps MAPS_V4_HITS=0).'
+      },
+      {
+        zh: 'Windows 首次需用 Zadig（勾选 List All Devices）先后为阶段 1（054C:0D95）和 doctor 重枚举出的阶段 2（054C:0336）均绑定 WinUSB 驱动。',
+        en: 'On Windows, open Zadig (Options -> List All Devices) and bind WinUSB to BOTH Stage 1 (054C:0D95) and Stage 2 (054C:0336, enumerated during doctor).'
+      },
+      {
+        zh: 'install / restore 含整盘 O_DIRECT 读写与 300 MiB SHA-256 校验（约 4~8 分钟），AI Agent 终端超时须设 >= 900 秒，且严禁并发运行两个 USB 命令。',
+        en: 'install / restore runs full O_DIRECT dumps and 300 MiB SHA-256 readback (~4-8 min): AI Agents must set command timeout >= 900 s and run only 1 USB process at a time.'
+      },
+      {
+        zh: '刷完看到 PASS 后：先拨相机 OFF 等 3 秒指示灯熄灭 → 拔掉 USB 线 → 拨 ON；首次在四代菜单将静止影像 C1 设为［阶段曝光中自拍定时］（--c1-idx 63）并开关机一次保存。',
+        en: 'After PASS: switch camera OFF and wait 3 s for LED off -> unplug USB -> switch ON; bind Gen 4 Custom Key C1 to Self-timer during Bracket (--c1-idx 63) and cycle OFF -> ON once.'
+      }
+    ],
+    rightTitle: { zh: '开箱即用零专有字节架构', en: 'Zero-Proprietary-Byte Out-of-the-Box Stack' },
+    rightItems: [
+      {
+        zh: 'prebuilt/armv7/ 已内置 8 件 MIT 开源预编译载荷（含 450,624 B appFwBoot_ramlive.so，合入 H10–H13 单按 C1 直达、触控零死区、回放放大零断触与零 IPC 风暴修复）及 78 款 .zplook 滤镜。',
+        en: 'prebuilt/armv7/ ships 8 MIT ARMv7 binaries (including 450,624 B appFwBoot_ramlive.so with H10-H13 single-press C1, zero-deadzone touch, smooth playback pan & zero IPC storm fixes) plus 78 .zplook looks.'
+      },
+      {
+        zh: '纯 Python import-gen5 离线转换用户合法自备的 ZV-1M2 官方固件解包目录，自动完成 SONAME / GNU Hash 符号隔离并本地合成中文字库 cn_wIcon.ttf。',
+        en: 'Pure-Python import-gen5 converts your legally unpacked ZV-1M2 firmware offline (SONAME / GNU Hash isolation + local CJK/PUA font merge into cn_wIcon.ttf).'
+      },
+      {
+        zh: '首次连机自动以 O_DIRECT 将本机原厂四分区只读加锁至 .astra_local/vault/，动态合成绑定本机的 12 页事务包；随时可一键 6 级逆序还原 100% 原厂 SHA-256。',
+        en: 'Automatically seals a read-only O_DIRECT 4-partition factory vault under .astra_local/vault/, synthesizes a device-bound 12-page bundle, and supports 6-rank reverse restore to 100% stock SHA-256.'
+      }
+    ],
+    cmds: [
+      {
+        label: {
+          zh: '一键复制：发给 AI Agent（Claude Code / Cursor / Codex / Gemini CLI）的防踩坑刷机提示词',
+          en: 'One-Click Copy: Pitfall-Free Flashing Prompt for AI Agents (Claude Code / Cursor / Codex / Gemini CLI)'
+        },
+        code: {
+          zh: [
+            '请先完整阅读本仓库根目录的 AGENTS.md，并严格按其中的「纯 USB 四步安全刷机 SOP」和「7 条防变砖红线」带我给 Sony ZV-E10 (FW 2.03) 刷入（或更新/还原）五代 ASTRA 系统。',
+            '',
+            '执行要求：',
+            '1. 全程只允许使用顶层统一入口 `astra_usb.py`，严禁运行任何已硬锁的旧脚本或 `mount -o remount,rw /usr`。',
+            '2. 每一步涉及连接相机或写入前，先用简短清晰的话告诉我相机端该怎么操作（尤其是开机后不要按 Fn/C1、Windows 下 Zadig 需要绑定 054C:0D95 和 054C:0336 两个 WinUSB 驱动、刷完必须先拨 OFF 等 3 秒再拔线），等我确认后再执行命令。',
+            '3. `astra_usb.py backup / install / restore` 需要整盘 O_DIRECT 读写校验（耗时约 4~8 分钟），执行时必须将命令超时设为 15 分钟（900 秒）以上或后台等待完成，严禁中途超时强杀，且同一时刻只允许运行 1 个访问相机 USB 的进程。',
+            '',
+            '现在请先帮我运行 `astra_usb.py doctor --offline` 检查本机环境，然后询问我自备的 ZV-1M2 官方固件解包目录路径。'
+          ].join('\n'),
+          en: [
+            'Read AGENTS.md (and CLAUDE.md) at the repository root in full first, then guide me step-by-step to install (or hot-update / factory-restore) Gen 5 ASTRA on my Sony ZV-E10 (FW 2.03) following its 4-step pure-USB SOP and 7 anti-brick redlines.',
+            '',
+            'Mandatory rules:',
+            '1. Use ONLY the unified top-level CLI `astra_usb.py`. Never invoke any hard-locked legacy scripts or `mount -o remount,rw /usr`.',
+            '2. Before any step that touches the camera, briefly tell me what to do on the camera/PC first (do NOT press Fn/C1 after boot so MAPS_V4_HITS=0; bind Zadig WinUSB to BOTH 054C:0D95 and 054C:0336 on Windows; turn camera OFF and wait 3s for LED off before unplugging USB after PASS) and wait for my confirmation.',
+            '3. `astra_usb.py backup / install / restore` runs full O_DIRECT dumps and 300 MiB SHA-256 verification (4-8 min): always set command timeout >= 900s (15 min) or wait in background, and never run two USB processes concurrently.',
+            '',
+            'Start now by running `astra_usb.py doctor --offline` to check my local setup, then ask me for my unpacked ZV-1M2 official firmware directory path.'
+          ].join('\n')
+        }
+      },
+      {
+        label: {
+          zh: '手动命令行：免 Pico 纯 USB 四步标准闭环（astra_usb.py）',
+          en: 'Manual CLI: 4-Step Pico-Free Pure-USB Commands (astra_usb.py)'
+        },
+        code: {
+          zh: [
+            'uv run python astra_usb.py import-gen5 --from "<你的_ZV1M2_解包根目录>"',
+            'uv run python astra_usb.py doctor',
+            'uv run python astra_usb.py install --confirm',
+            '# 日常免重刷热更新 / 随时一键 6 级逆序还原 100% 原厂 /usr：',
+            'uv run python astra_usb.py update-ramlive --c1-idx 63',
+            'uv run python astra_usb.py restore --confirm'
+          ].join('\n'),
+          en: [
+            'uv run python astra_usb.py import-gen5 --from "<YOUR_ZV1M2_UNPACKED_ROOT>"',
+            'uv run python astra_usb.py doctor',
+            'uv run python astra_usb.py install --confirm',
+            '# Everyday hot-update (zero /usr writes) / 100% symmetric factory /usr restore:',
+            'uv run python astra_usb.py update-ramlive --c1-idx 63',
+            'uv run python astra_usb.py restore --confirm'
+          ].join('\n')
+        }
+      }
+    ]
+  };
+
+  function renderAgentUsb() {
+    var box = $('agent-usb-card');
+    if (!box) return;
+    var leftLi = AGENT_USB_DATA.leftItems.map(function (it) { return '<li>' + esc(tr(it)) + '</li>'; }).join('');
+    var rightLi = AGENT_USB_DATA.rightItems.map(function (it) { return '<li>' + esc(tr(it)) + '</li>'; }).join('');
+    var cmdHtml = AGENT_USB_DATA.cmds.map(function (c, i) {
+      return '<div class="cmd-block" data-agent-cmd="' + i + '">' +
+        '<div class="cmd-head"><span class="cmd-label">' + esc(tr(c.label)) + '</span>' +
+        '<button type="button" class="copy-btn">' + COPY_ICON + '<span class="copy-label">' + esc(t('ui.copy')) + '</span></button></div>' +
+        '<pre><code></code></pre></div>';
+    }).join('');
+    box.innerHTML =
+      '<div class="card">' +
+        '<div class="card-title-row"><span class="icon-badge accent">' + esc(AGENT_USB_DATA.badge) + '</span><h3>' + esc(tr(AGENT_USB_DATA.title)) + '</h3></div>' +
+        '<div class="gate-grid">' +
+          '<div class="gate-box"><h4>' + esc(tr(AGENT_USB_DATA.leftTitle)) + '</h4><ul>' + leftLi + '</ul></div>' +
+          '<div class="gate-box"><h4>' + esc(tr(AGENT_USB_DATA.rightTitle)) + '</h4><ul>' + rightLi + '</ul></div>' +
+        '</div>' +
+        '<div class="gate-cmds">' + cmdHtml + '</div>' +
+      '</div>';
+    box.querySelectorAll('.cmd-block').forEach(function (el, i) {
+      var codeText = tr(AGENT_USB_DATA.cmds[i].code);
+      el.querySelector('pre code').textContent = codeText;
+      var btn = el.querySelector('.copy-btn');
+      btn.addEventListener('click', function () { copyText(btn, codeText); });
+    });
+  }
+
   function setLang(next) {
     lang = next === 'en' ? 'en' : 'zh';
     try { localStorage.setItem('zve10_astra_lang', lang); } catch (e) {}
@@ -2891,6 +3020,7 @@ finally:
     renderChunks();
     renderCompare();
     renderFeatures();
+    renderAgentUsb();
     renderGates();
     renderSafety();
     renderAck();
@@ -2903,6 +3033,7 @@ finally:
     renderChunks();
     renderCompare();
     renderFeatures();
+    renderAgentUsb();
     renderGates();
     renderSafety();
     renderAck();

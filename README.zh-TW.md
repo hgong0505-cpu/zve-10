@@ -41,8 +41,8 @@
 
 ## 核心能力
 
-> [!NOTE]
-> **即將上新 / 修復中：免 Pico 純 USB 首次刷入固化（H9）** —— 不依賴 RP2040 Pico BootROM 注入器，僅透過純 USB 完成首次 H8 固化與無損還原。離線套件與底層盲點審計已完成，仍處於研究修復階段；穩定發布前首次固化請繼續使用 Pico 硬體兜底。
+> [!TIP]
+> **已正式上線：免 Pico / 免 Zig 純 USB 四步刷入與對稱無損還原（`astra_usb.py`）** —— 無需 RP2040 Pico 硬體注入器與 `ziglang` 編譯環境（`prebuilt/armv7/` 內建 8 件零專有位元組 MIT 預編譯載荷與 78 款 `.zplook` 膠片濾鏡）。支援自動 `O_DIRECT` 原廠金庫備份、動態合成專屬 Bundle、6 級防撕裂固化（預設 `--c1-idx 63`［階段曝光中自拍定時］單按 `C1` 秒進五代，含 H11–H13 觸控與回放最佳化）及一鍵還原原廠。可直接複製根目錄 **[`AGENTS.md`](AGENTS.md)** 中的提示詞交給 Claude Code / Cursor / Codex / Gemini CLI 全程防踩坑引導刷機（完整教學見 [簡體中文 README](README.md)）。
 
 - **跨代執行期墊片（`src/appFwBoot_g4host.c`）**：
   - 獨立 **16MB 專屬堆疊執行緒**載入 `appFw.so`，規避 2,730 個 `.init_array` 建構函式（單幀最高 3.28MB）導致的預設執行緒堆疊溢位與 32-bit VMA 耗盡。

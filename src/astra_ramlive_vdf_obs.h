@@ -2,13 +2,9 @@
 #define ASTRA_RAMLIVE_VDF_OBS_H
 
 /*
- * 这段代码证明什么：
- *   1. 反汇编 libOb5+0x115618(GRM_fbrmCheckUpdateFinished)->+0x12548c 与 +0x123d04(prepare_present)->+0x122b14
- *      证实：+0x54fa94 先将 vdf_if_port 状态置 1，必须由 +0x54fa9a StdOsd::send_update(+0x122a4a) 推进至 2/0；
- *      保持 send_update 100% 透传调用可彻底根除 R50 在 scr=0x21f 的 -9999 永久死锁；
- *   2. 反汇编 libOb5+0x191216/+0x19126a 与虚表 +0x3423ac..+0x3423b0 证实：原厂新菜单 Alcor 图层
- *      (typeFlags & 0x40000000) 走 vtable[+0x44]=+0x1001c0 与 vtable[+0x48]=+0x10047a 硬件渲染并直接返回 1，
- *      绕过 +0x190f7c/+0x1910c0 导致 My Menu 条目叠绘闪屏；四入口全拦截即可 100% 阻断非 ASTRA 菜单图层送入 GPU。
+ * 1. StdOsd::send_update (+0x122a4a) 保持 100% 透传推进 vdf_if_port 1->2/0，根除 -9999 死锁；
+ * 2. 四入口 (+0x190f7c/+0x1910c0/+0x1001c0/+0x10047a) 拦截非 ASTRA 菜单图层；
+ * 3. H13-A: 排除 cmd=0x4049 占用 RL_DISP_CMD_PRE / seq<=25 / is_disp_cmd(120)，仅对实发包按 <=8 条记日志。
  */
 
 #ifdef ZVE10_RAMLIVE
@@ -39,7 +35,7 @@ static rl_appfw_disp_cmd_fn_t  g_rl_orig_disp_cmd    = NULL;
 static uintptr_t         g_rl_vdf_ob5_base     = 0u;
 static volatile uint32_t g_rl_vdf_upd_cnt      = 0u, g_rl_vdf_mute_cnt = 0u, g_rl_vdf_sel_cnt = 0u;
 static volatile uint32_t g_rl_vdf_rev_cnt      = 0u, g_rl_vdf_cmd_cnt  = 0u, g_rl_vdf_disp_log_cnt = 0u;
-static volatile uint32_t g_rl_vdf_pre_cnt      = 0u, g_rl_vdf_skip0_cnt = 0u, g_rl_vdf_pcm_burst = 0u;
+static volatile uint32_t g_rl_vdf_pre_cnt      = 0u, g_rl_vdf_skip0_cnt = 0u;
 static volatile uint32_t g_rl_vdf_last_scr     = 0xffffffffu;
 static uint32_t g_rl_vdf_prev_pause = 0xffffffffu;
 static int      g_rl_vdf_prev_count = -1;
@@ -182,32 +178,36 @@ static uintptr_t rl_vdf_hook_panel_reverse(const uint32_t *arg0, uint32_t *out_e
 static uintptr_t rl_vdf_hook_disp_cmd(uintptr_t qid, const uint8_t *pkt, uint32_t len,
                                       uintptr_t a3, uintptr_t a4, uintptr_t a5)
 {
+    uint32_t scr = __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED);
+    uint16_t cmd = (pkt && len >= 4u) ? ((uint16_t)pkt[2] | ((uint16_t)pkt[3] << 8)) : 0u;
+    uint8_t  sub = (pkt && len >= 4u) ? pkt[0] : 0u;
+    int is_4049  = (sub == 5u && cmd == 0x4049u);
+    uintptr_t crc = 0u;
+    if (is_4049 && rl_h13_4049_try_coalesce(qid, pkt, len, a4, a5, scr, &crc)) return crc;
+    if (sub == 0u && cmd == 0x3000u) rl_h13_4049_reset();
     uint32_t seq = __sync_add_and_fetch(&g_rl_vdf_cmd_cnt, 1u);
-    uint16_t cmd = 0u;
-    uint8_t  sub = 0u;
+    int is_ee_cmd = (sub == 0u && (cmd == 0x3000u || cmd == 0x3001u || cmd == 0x3003u)) ||
+                    (sub == 5u && cmd == 0x4081u);
+    int is_disp_cmd = !is_4049 && (is_ee_cmd || cmd == 0x4032u || cmd == 0x4033u || cmd == 0x40e0u ||
+                       cmd == 0x40e1u || cmd == 0x40ecu || cmd == 0x4116u ||
+                       qid == 0x00030001u || qid == 0x00040193u);
+    int should_log = (!is_4049 && seq <= 25u) || is_ee_cmd || rl_r21_want_img_log(sub, cmd);
+    if (!should_log && is_disp_cmd) {
+        uint32_t dc = __sync_add_and_fetch(&g_rl_vdf_disp_log_cnt, 1u);
+        should_log = (dc <= 120u);
+    }
+    int want_pre = (!is_4049 && (qid == 0x00040193u || is_ee_cmd) &&
+                    __sync_add_and_fetch(&g_rl_vdf_pre_cnt, 1u) <= 25u);
     char hexbuf[40];
     hexbuf[0] = '\0';
-    if (pkt && len >= 4u) {
-        sub = pkt[0];
-        cmd = (uint16_t)pkt[2] | ((uint16_t)pkt[3] << 8);
+    if ((should_log || want_pre) && pkt && len >= 4u) {
         uint32_t dump_n = (len < 16u) ? len : 16u;
         size_t pos = 0u;
         for (uint32_t i = 0u; i < dump_n && pos + 3u < sizeof(hexbuf); i++) {
             pos += (size_t)snprintf(hexbuf + pos, sizeof(hexbuf) - pos, "%02x", (unsigned)pkt[i]);
         }
     }
-    int is_ee_cmd = (sub == 0u && (cmd == 0x3000u || cmd == 0x3001u || cmd == 0x3003u)) ||
-                    (sub == 5u && cmd == 0x4081u);
-    int is_disp_cmd = (is_ee_cmd || cmd == 0x4032u || cmd == 0x4033u || cmd == 0x40e0u ||
-                       cmd == 0x40e1u || cmd == 0x40ecu || cmd == 0x4116u ||
-                       qid == 0x00030001u || qid == 0x00040193u);
-    int should_log = (seq <= 25u || is_ee_cmd || rl_r21_want_img_log(sub, cmd));
-    if (!should_log && is_disp_cmd) {
-        uint32_t dc = __sync_add_and_fetch(&g_rl_vdf_disp_log_cnt, 1u);
-        should_log = (dc <= 120u);
-    }
-    uint32_t scr = __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED);
-    if ((qid == 0x00040193u || is_ee_cmd) && __sync_add_and_fetch(&g_rl_vdf_pre_cnt, 1u) <= 25u) {
+    if (want_pre) {
         logf_("RL_DISP_CMD_PRE #%u [scr=0x%x]: qid=0x%lx sub=%u cmd=0x%04x len=%u out=0x%lx/%lu raw=%s",
               seq, scr, (unsigned long)qid,
               (unsigned)sub, (unsigned)cmd, len, (unsigned long)a4, (unsigned long)a5, hexbuf);

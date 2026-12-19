@@ -62,7 +62,9 @@ static inline int rl_r21_is_imaging_tx_cmd(uint8_t sub, uint16_t cmd)
 
 static inline int rl_r21_want_img_log(uint8_t sub, uint16_t cmd)
 {
+    static volatile uint32_t s_4049_cnt = 0u;
     if (!rl_r21_is_imaging_tx_cmd(sub, cmd)) return 0;
+    if (sub == 5u && cmd == 0x4049u && __sync_add_and_fetch(&s_4049_cnt, 1u) > 8u) return 0;
     return (__sync_add_and_fetch(&g_rl_r21_img_log_cnt, 1u) <= 600u);
 }
 
@@ -74,7 +76,7 @@ static inline int rl_r47_is_own_sht_pkt(const uint8_t *pkt, uint32_t len)
 static inline int rl_r21_needs_adapt(uint8_t sub, uint16_t cmd)
 {
     if (sub != 5u) return 0;
-    return (cmd == 0x4074u || cmd == 0x412eu || cmd == 0x400eu || cmd == 0x4044u ||
+    return (cmd == 0x4049u || cmd == 0x4074u || cmd == 0x412eu || cmd == 0x400eu || cmd == 0x4044u ||
             cmd == 0x401bu || cmd == 0x4099u || cmd == 0x40e3u ||
             cmd == 0x4105u || rl_r37_is_video_adapt_cmd(cmd));
 }
@@ -143,7 +145,15 @@ static __attribute__((noinline)) uintptr_t rl_r21_send_adapted(
     uint16_t cmd = rl_r21_u16le(pkt, 2u);
     if (sub != 5u) return orig_fn(qid, pkt, len, a3, a4, a5);
 
+    if (cmd == 0x4049u) {
+        uintptr_t crc = 0u;
+        if (rl_h13_4049_try_coalesce(qid, pkt, len, a4, a5, scr, &crc)) return crc;
+        uintptr_t rc49 = orig_fn(qid, pkt, len, a3, a4, a5);
+        rl_h13_4049_commit(qid, pkt, len, a4, a5, rc49);
+        return rc49;
+    }
     if (cmd == 0x4074u && len == 0x704u) {
+        rl_h13_4049_reset();
         uint16_t t_2e = rl_r21_u16le(pkt, 0x635u);
         uint16_t t_31 = rl_r21_u16le(pkt, 0x63fu);
         uint16_t t_6f = rl_r21_u16le(pkt, 0x699u);

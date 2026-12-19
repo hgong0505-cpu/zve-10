@@ -17,16 +17,19 @@ from pathlib import Path
 from elftools.elf.elffile import ELFFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from usb_safe_io import G5_ROOT, OUT, PAYLOAD, cam, cam_sha256, jit_upload_file, sha256_file  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from usb_safe_io import G5_ROOT, OUT, PAYLOAD, ROOT, cam, cam_sha256, jit_upload_file, sha256_file  # noqa: E402
+from usb_solidify.gen5_byof import ensure_open_fallback_sounds  # noqa: E402
 
-BOOTER_LOCAL = OUT / "appFwBoot_ramlive.so"
+_PB = ROOT / "prebuilt" / "armv7"
+BOOTER_LOCAL = (OUT / "appFwBoot_ramlive.so") if (OUT / "appFwBoot_ramlive.so").is_file() else (_PB / "appFwBoot_ramlive.so")
 BOOTER_REMOTE = f"{G5_ROOT}/lib/appFwBoot_ramlive.so"
-JIT_RAMLIVE = PAYLOAD / "libJit_ramlive.so"
-JIT_EXEC = PAYLOAD / "libJit_exec.so"
+JIT_RAMLIVE = (PAYLOAD / "libJit_ramlive.so") if (PAYLOAD / "libJit_ramlive.so").is_file() else (_PB / "libJit_ramlive.so")
+JIT_EXEC = (PAYLOAD / "libJit_exec.so") if (PAYLOAD / "libJit_exec.so").is_file() else (_PB / "libJit_exec.so")
 LUT_DIR_LOCAL = PAYLOAD / "luts"
 LUT_DIR_REMOTE = f"{G5_ROOT}/luts"
 LUT_PACKS = ("01_default_56.zplook", "02_fuji_12.zplook", "03_arri_10.zplook")
-SND_DIR_LOCAL = PAYLOAD / "sounds"
+SND_DIR_LOCAL = ensure_open_fallback_sounds()
 SND_DIR_REMOTE = f"{G5_ROOT}/sounds"
 SND_PACKS = ("01_suha.wav", "02_burst.wav")
 RAMLIVE_DIR = "/tmp/astra_ramlive"

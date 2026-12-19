@@ -43,14 +43,21 @@ build_out/*
 *.tmp
 *_progress.json
 
-# Explicitly allowed non-proprietary flashing payloads
+# Explicitly allowed non-proprietary open-source payloads (0 Sony proprietary bytes)
+!prebuilt/
+!prebuilt/README.md
+!prebuilt/armv7/
+!prebuilt/armv7/**
 !tools/flash/stage2.bin
 !tools/flash/stage2_turbo_cmd25.bin
 !tools/flash/hardware/fastboot_zve10.bin
 !tools/flash/hardware/stage1.bin
 !tools/flash/toolkit_fastboot/prebuilt/*.bin
+!tools/flash/camtool/payload/luts/
+!tools/flash/camtool/payload/luts/*.zplook
 
-# Runtime capture & local camtool evidence
+# User-local immutable partition vault, BYOF Gen5 staged libs & runtime evidence (NEVER COMMIT)
+.astra_local/
 tools/flash/camtool/data/
 tools/flash/diagnostic/
 tools/flash/blackbox_reads/
@@ -60,10 +67,10 @@ work/
 .agent-handoff.md
 tools/flash/hardware/logs/
 
-# Locally compiled/generated camtool payloads (rebuilt from src/ and tools/build/)
+# Locally compiled/generated camtool working payloads & sounds
+tools/flash/camtool/payload/astra_odirect_dump
 tools/flash/camtool/payload/astra_safe_tx
 tools/flash/camtool/payload/astra_solidify_tx
 tools/flash/camtool/payload/astra_usb_v4_tx
 tools/flash/camtool/payload/patch_writer
-tools/flash/camtool/payload/luts/
 tools/flash/camtool/payload/sounds/

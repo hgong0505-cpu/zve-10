@@ -57,10 +57,11 @@ uv run python tools/build/prepare_inputs.py `
 
 ## 4. 任务路由表
 
-| 用户诉求 | 应激活的 Skill |
+| 用户诉求 | 应激活的 Skill / 规范 |
 | :--- | :--- |
+| **【首选默认】给 ZV-E10 (FW 2.03) 免 Pico / 免 Zig 纯 USB 备份、首次刷入、日常热更新或一键无损还原原厂 (`astra_usb.py`)** | **[`AGENTS.md`](../../../AGENTS.md) + `zve10-astra-pure-usb`** |
 | 在无真机情况下编译垫片、打包 `astra.cpio`、启动 Web QEMU、调试软件渲染或串口触控/按键 | **`zve10-astra-qemu`** |
-| 运行真机 USB `/log/g5/` 沙盒验证、构建 300MB 生产 ext2 镜像、差量刷机、修 WBI1 或救砖 | **`zve10-astra-porting`** |
+| 开发者修改 `src/` 源码重编载荷、QEMU/沙盒闭包实验或使用 RP2040 Pico Fastboot (`18D1:4EE0`) 底层救砖 | **`zve10-astra-porting` + `AGENT_FLASH_INDEX.md`** |
 | 分析新固件版本偏移、定位符号碰撞/`fault=0x234`、追踪 `.init_array` 栈帧或排错崩溃日志 | **`zve10-astra-methodology`** |
 
 ---

@@ -16,15 +16,19 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ext2_read import Ext2Reader  # noqa: E402
 import ramlive_launch as rl_mod  # noqa: E402
-import usb_safe_deploy as usd_mod  # noqa: E402
 from usb_safe_io import BK_DIR, G5_LIBS, G5_ROOT, JIT_DIR, OUT, PAYLOAD, ROOT, cam, cam_sha256, jit_upload_file, sha256_file  # noqa: E402
+from usb_solidify.bundle_synth import find_existing_locked_vault  # noqa: E402
+from usb_solidify.gen5_byof import stage_gen5_to_camera  # noqa: E402
 
-TX_BIN_LOCAL = PAYLOAD / "astra_usb_v4_tx"
-BUNDLE_LOCAL = OUT / "v4_usb_tx.bundle"
-BOOTER_LOCAL = OUT / "appFwBoot_ramlive.so"
-BASE_IMG_LOCAL = ROOT / "firmware" / "backup" / "nflasha15.bin"
+_PB = ROOT / "prebuilt" / "armv7"
+_VAULT = find_existing_locked_vault()
+TX_BIN_LOCAL = (PAYLOAD / "astra_usb_v4_tx") if (PAYLOAD / "astra_usb_v4_tx").is_file() else (_PB / "astra_usb_v4_tx")
+BUNDLE_LOCAL = (OUT / "v4_usb_tx.bundle") if (OUT / "v4_usb_tx.bundle").is_file() else ((_VAULT / "v4_usb_tx.bundle") if _VAULT else (OUT / "v4_usb_tx.bundle"))
+BOOTER_LOCAL = (OUT / "appFwBoot_ramlive.so") if (OUT / "appFwBoot_ramlive.so").is_file() else (_PB / "appFwBoot_ramlive.so")
+BASE_IMG_LOCAL = (ROOT / "firmware" / "backup" / "nflasha15.bin") if (ROOT / "firmware" / "backup" / "nflasha15.bin").is_file() else ((_VAULT / "factory" / "nflasha15.bin") if _VAULT else (ROOT / "firmware" / "backup" / "nflasha15.bin"))
 AUTO_STATE_DIR = "/log/astra_state"
 RAM_STAGE = f"{JIT_DIR}/ram"
 EXPECT_FW_VER = "30110_06.2026060501"
@@ -87,6 +91,7 @@ def cmd_self_test() -> int:
 def _run_remote_tx(action: str) -> tuple[int, str]:
     tx_rem = f"{RAM_STAGE}/astra_usb_v4_tx"
     bd_rem = f"{RAM_STAGE}/v4_usb_tx.bundle"
+    tx_timeout = 240 if action == "preflight" else 420
     cam.ensure_mount()
     code, out = cam.sh(
         f"mkdir -p {RAM_STAGE} && "
@@ -101,7 +106,7 @@ def _run_remote_tx(action: str) -> tuple[int, str]:
             st, _ = j.write_file(rp, lp.read_bytes())
             if st != 0 or cam_sha256(rp) != sha256_file(lp):
                 raise RuntimeError(f"上传或校验 {lp.name} 至 RAM tmpfs 失败 st={st}")
-        return cam.sh(f"chmod 755 {tx_rem} && {tx_rem} {action} {bd_rem} 2>&1", timeout=180)
+        return cam.sh(f"chmod 755 {tx_rem} && {tx_rem} {action} {bd_rem} 2>&1", timeout=tx_timeout)
     finally:
         cam.sh(
             f"rm -f {tx_rem} {bd_rem}; "
@@ -116,7 +121,7 @@ def _ensure_g5_and_v4_backup(v4_orig_sha: str) -> int:
     has_mf = (cam.sh(f"[ -s {G5_ROOT}/.manifest_ok ] && [ -s {G5_ROOT}/share/app/cn_wIcon.ttf ]", timeout=15)[0] == 0)
     if miss or not has_mf:
         print("[*] 检测到相机 /log/astra_g5 尚未完整初始化，自动执行 stage-g5...")
-        if usd_mod.cmd_stage_g5() != 0:
+        if stage_gen5_to_camera() != 0:
             return 1
     if rl_mod.cmd_stage_booter() != 0:
         return 1
@@ -166,8 +171,8 @@ def cmd_install(confirm: bool, c1_idx: int | None) -> int:
     if not confirm:
         print("FAIL | F_NEED_CONFIRM: 免 Pico 固化写入必须显式传入 --confirm")
         return 1
-    if c1_idx is not None and (c1_idx < 0 or c1_idx >= 83 or c1_idx == 28):
-        print("FAIL | F_BAD_C1_IDX: c1_v4_idx 必须在 0..82 之间且不可为 28 (Fn)")
+    if c1_idx is not None and (c1_idx < 0 or c1_idx >= 83 or c1_idx in (11, 28)):
+        print("FAIL | F_BAD_C1_IDX: c1_v4_idx 必须在 0..82 之间且不可为 11(通用列表) 或 28(Fn)")
         return 1
     if cmd_self_test() != 0:
         return 1
@@ -236,7 +241,7 @@ def main() -> int:
         sub.add_parser(nm)
     pi = sub.add_parser("install")
     pi.add_argument("--confirm", action="store_true")
-    pi.add_argument("--c1-idx", type=int, default=None, help="可选覆盖 C1 触发视图索引 (默认 51 图片配置文件)")
+    pi.add_argument("--c1-idx", type=int, default=63, help="C1 单按直达视图索引 (默认 63 阶段曝光中自拍定时)")
     pr = sub.add_parser("restore")
     pr.add_argument("--confirm", action="store_true")
     a = ap.parse_args()

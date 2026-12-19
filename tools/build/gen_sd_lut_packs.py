@@ -10,13 +10,14 @@
 """
 from __future__ import annotations
 
+import argparse
+import os
 import re
 import struct
 import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRATCH_ZVP = Path(r"C:\Users\Love ff\.gemini\antigravity\brain\e882ad98-987b-4bcf-8842-b4d34bac80df\scratch\zvp_repo\ZVE10-Plugin-main")
 SD_ASTRA = ROOT / "build_out" / "sd_pack" / "ASTRA"
 PAYLOAD_LUTS = ROOT / "tools" / "flash" / "camtool" / "payload" / "luts"
 OUT_HDR = ROOT / "src" / "astra_ramlive_r72_lut_blob.h"
@@ -61,9 +62,17 @@ def verify_zplook_bundle(tag: str, blob: bytes, exp_cnt: int) -> list[str]:
 
 
 def main() -> int:
-    builtins_txt = (SCRATCH_ZVP / "include" / "zvp_zplook_builtins.h").read_text(encoding="utf-8")
-    blob_txt = (SCRATCH_ZVP / "include" / "zvp_color_blob.h").read_text(encoding="utf-8")
-    stock_txt = (SCRATCH_ZVP / "include" / "zvp_color_stock_tables.h").read_text(encoding="utf-8")
+    ap = argparse.ArgumentParser(description="生成或核验 3 组 ZPLOOK01 胶片滤镜包")
+    ap.add_argument("--zvp-root", type=Path, default=Path(os.environ["ZVP_REPO_ROOT"]) if os.environ.get("ZVP_REPO_ROOT") else None)
+    args = ap.parse_args()
+    if args.zvp_root is None:
+        for fn, cnt in (("01_default_56.zplook", 56), ("02_fuji_12.zplook", 12), ("03_arri_10.zplook", 10)):
+            verify_zplook_bundle(fn, (PAYLOAD_LUTS / fn).read_bytes(), cnt)
+        print("FAIL | " + ", ".join(failures) if failures else "PASS | EXISTING_ZPLOOK_BUNDLES_VERIFIED")
+        return 1 if failures else 0
+    builtins_txt = (args.zvp_root / "include" / "zvp_zplook_builtins.h").read_text(encoding="utf-8")
+    blob_txt = (args.zvp_root / "include" / "zvp_color_blob.h").read_text(encoding="utf-8")
+    stock_txt = (args.zvp_root / "include" / "zvp_color_stock_tables.h").read_text(encoding="utf-8")
 
     packs = [
         ("01_default_56.zplook", "g_zvp_zplook_default_blob", 56),

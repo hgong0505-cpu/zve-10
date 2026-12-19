@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "description": "ZV-1M2 (Gen 5 ASTRA) BYOF input & deterministic pure-Python output lockfile (0 proprietary bytes distributed)",
+  "raw_libs": {
+    "appFw.so": {
+      "candidates": ["lib/appFw.so", "usr/lib/appFw.so", "appFw.so"],
+      "size": 64273528,
+      "sha256": "f08c9eb7414104f7333b4c754475b3bad1ce489d3cee1477f6af68898c9a066d"
+    },
+    "appFwBoot.so": {
+      "candidates": ["lib/appFwBoot.so", "usr/lib/appFwBoot.so", "appFwBoot.so"],
+      "size": 8312,
+      "sha256": "187b335c5d59ebb581ef24eee2b8a92bdfce1af61ce7298e8466e645a6cdbe5e"
+    },
+    "AdjChkConfig.so": {
+      "candidates": ["lib/AdjChkConfig.so", "usr/lib/AdjChkConfig.so", "AdjChkConfig.so"],
+      "size": 82440,
+      "sha256": "ae23a7f76129933ef78b0d9c5266d9147afa7d80901c052b4fdc5f945fbe868d"
+    },
+    "libObj_g5.so": {
+      "candidates": ["lib/libObj_g5.so", "lib/libObj.so", "usr/lib/libObj.so", "libObj_g5.so", "libObj.so"],
+      "size": 3931624,
+      "sha256": "4cd654f1a8bc1aed40b6a4c87732263f6df960440d622574224ed687840aa77f"
+    },
+    "libmpr_g5.so": {
+      "candidates": ["lib/libmpr_g5.so", "lib/libmpr.so", "usr/lib/libmpr.so", "libmpr_g5.so", "libmpr.so"],
+      "size": 3038540,
+      "sha256": "f96a6ce82367676937ab25883e222e1ae34b47c9aeaffb95c7fb30210770a2ee"
+    }
+  },
+  "share_app": {
+    "candidates": ["share/app", "usr/share/app", "app"],
+    "expected_file_count": 232,
+    "anchors": {
+      "global.xdb": {
+        "size": 16112,
+        "sha256": "dc3f031eb512ac7b13fbb8759ea90f59f8b0a78139123f85e3f43266946c1d68"
+      },
+      "fontlist.dat": {
+        "size": 360,
+        "sha256": "8bbce5ce2949bcaf48d2fd954cf9df5da8ee923a1bd87686f5948c6b499ffa9c"
+      },
+      "Sony_DI_Icons.ttf": {
+        "size": 619664,
+        "sha256": "97281a2421b7522ca68870004af24527d722a6311e3b2375a0f0267b0b3ac096"
+      }
+    }
+  },
+  "staged_libs": {
+    "libOb5.so": {
+      "size": 3931624,
+      "sha256": "b6913f8d7592b95dc26867fa72a60de342e18c0c4ca2c4bb05873bf518806390",
+      "soname": "libOb5.so"
+    },
+    "libmp5.so": {
+      "size": 3038540,
+      "sha256": "75af1efb0f88d1ba9c9f9a3eff741fb0f7be685b9f9f28f9c54cefe9b5e61e55",
+      "soname": "libmp5.so"
+    },
+    "libObjShim.so": {
+      "size": 10920,
+      "sha256": "639bfb331b1fe71a91f79343975fa8a279e28c2df1a71c2ff3130c062a1cbe5c",
+      "soname": "libObjShim.so"
+    },
+    "AdjChkConfig.so": {
+      "size": 82440,
+      "sha256": "ead08f63150c5beaef505ff40d6cd4291ae14454a79950c5f535eca3f267fb21",
+      "soname": null
+    },
+    "libappFwBoot_g5.so": {
+      "size": 8312,
+      "sha256": "380222372b8dfd1d9988caeca9aed300d4600cc9d9154b2f9455cc94b49d619e",
+      "soname": null
+    },
+    "appFw.so": {
+      "size": 64273528,
+      "sha256": "8511441335faf2b75d8eb4d3c57ee3d6433511c1d345eb14e2e162739591aa7c",
+      "soname": null
+    }
+  }
+}

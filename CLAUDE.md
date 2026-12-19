@@ -1,0 +1,21 @@
+# CLAUDE.md — ZV-E10 ASTRA Repository Instructions
+
+Before running any command or guiding a user to flash, update, or restore a Sony ZV-E10 camera, **read [`AGENTS.md`](AGENTS.md) in full**.
+
+## Critical Summary (Always Enforce)
+
+1. **Default Workflow = Pure USB (`astra_usb.py`)**:
+   - No RP2040 Pico hardware and no `ziglang` compiler are needed (`prebuilt/armv7/` provides all 8 open-source ARMv7 binaries).
+   - Standard 4 steps:
+     1. `uv run python astra_usb.py doctor --offline`
+     2. `uv run python astra_usb.py import-gen5 --from "<ZV1M2_UNPACKED_ROOT>"`
+     3. `uv run python astra_usb.py doctor` (on Windows, ensure Zadig `WinUSB` is bound to **both** `054C:0D95` and `054C:0336`; ensure camera is on `FW 2.03` `30110_06.2026060501`, USB = Mass Storage, and **`Fn`/`C1` were NOT pressed after power-on** so `MAPS_V4_HITS=0`)
+     4. `uv run python astra_usb.py install --confirm` (or `update-ramlive --c1-idx 63` / `restore --confirm [--purge-g5]`)
+2. **Long-Task Timeout & Single USB Handle**:
+   - `astra_usb.py backup / install / restore` performs full-partition `O_DIRECT` dumps and 300 MiB SHA-256 readbacks (taking **4–8 minutes**). Always set command timeout **>= 900,000 ms (15 min)** or run in background and wait cleanly. Never run two USB commands concurrently.
+3. **Anti-Brick Redlines**:
+   - Never touch `nflasha5` (`WBI1`), `nflasha2` (`/setting`), `nflasha3`, or `nflasha7`.
+   - Never run `mount -o remount,rw /usr`, non-`O_DIRECT` `dd`, or any hard-locked legacy script (`solidify_deploy.py`, `emergency_restore_usr.py`, `usb_safe_deploy.py` write modes, `cam.py backup/restore/patch`).
+   - Never delete `.astra_local/vault/` or reuse `v4_usb_tx.bundle` across different cameras.
+4. **Mandatory Post-Flash Exit Sequence**:
+   - Turn camera **`OFF` and wait 3 seconds** for the access LED to turn off → **unplug USB cable** → turn **`ON`** → bind Gen 4 Custom Key `C1` to **［阶段曝光中自拍定时］ (Self-timer during Bracket)** (`--c1-idx 63`) and cycle `OFF -> ON` once.

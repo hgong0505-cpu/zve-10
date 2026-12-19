@@ -63,12 +63,19 @@ def check_recipes() -> None:
     rec("A02", not bad, f"3 份 2026060501 配方原厂与目标全文件 SHA-256 精确匹配 (异常={bad})")
 
 
+def _to_wsl_path(p: Path) -> str:
+    drv = p.drive.rstrip(':').lower()
+    rel = p.as_posix().split(':', 1)[-1].lstrip('/')
+    return f'/mnt/{drv}/{rel}' if drv else p.as_posix()
+
+
 def check_wsl_fault_injection() -> None:
-    script = r"""
+    wsl_repo = _to_wsl_path(ROOT)
+    script = f"repo = '{wsl_repo}'\n" + r"""
 import hashlib, json, os, shutil, subprocess, tempfile, time
 from pathlib import Path
 
-repo = Path('/mnt/c/Users/Love ff/.gemini/antigravity/scratch/ZVE10-Astra-Public')
+repo = Path(repo)
 td = Path(tempfile.mkdtemp(prefix='astra_ab_'))
 try:
     tx_bin = td / 'astra_safe_tx_host'
@@ -130,7 +137,7 @@ try:
 finally:
     shutil.rmtree(td, ignore_errors=True)
 """
-    res = subprocess.run(["wsl", "-d", "Ubuntu", "--", "python3", "-"], input=script, text=True, capture_output=True)
+    res = subprocess.run(["wsl", "-d", "Ubuntu", "--", "python3", "-"], input=script, text=True, encoding="utf-8", errors="replace", capture_output=True)
     ok = res.returncode == 0 and "WSL_FI_ALL_OK" in res.stdout
     detail = "3 文件原子替换/幂等/备份/回滚 + 单字节损坏拒写 + 运行中进程零 ETXTBSY 替换全通过" if ok else f"err={res.stderr.strip()[:200]}"
     rec("A03", ok, detail)
@@ -156,7 +163,8 @@ def check_boot_shims_and_libc() -> None:
         rec(cid, ok, f"{p.name} ABI+sigaltstack 达标且无 __isoc99 符号 (bad={bad_iso})")
 
     # Verify all undefined symbols against real camera /lib/*.so* in WSL
-    sym_check = r"""
+    wsl_out = _to_wsl_path(BUILD)
+    sym_check = f"wsl_out = '{wsl_out}'\n" + r"""
 import subprocess
 cam_libs = [
     '/home/ubuntu/zve10-qemu/work/initramfs-ui/lib/libc.so.6',
@@ -172,7 +180,7 @@ for lp in cam_libs:
             exported.add(ps[7].split('@')[0])
 miss = []
 for fn in ['appFwBoot.so', 'appFwBoot_real.so', 'appFwBoot_usb_safe.so']:
-    p = f'/mnt/c/Users/Love ff/.gemini/antigravity/scratch/ZVE10-Astra-Public/build_out/{fn}'
+    p = f'{wsl_out}/{fn}'
     for line in subprocess.check_output(['readelf', '-Ws', '--dyn-syms', p], text=True).splitlines():
         ps = line.split()
         if len(ps) >= 8 and ps[6] == 'UND' and ps[7]:
@@ -181,7 +189,7 @@ for fn in ['appFwBoot.so', 'appFwBoot_real.so', 'appFwBoot_usb_safe.so']:
                 miss.append(f'{fn}:{s}')
 print('MISS=' + ','.join(miss))
 """
-    res = subprocess.run(["wsl", "-d", "Ubuntu", "--", "python3", "-"], input=sym_check, text=True, capture_output=True)
+    res = subprocess.run(["wsl", "-d", "Ubuntu", "--", "python3", "-"], input=sym_check, text=True, encoding="utf-8", errors="replace", capture_output=True)
     ok_sym = res.returncode == 0 and "MISS=\n" in res.stdout
     rec("A06", ok_sym, f"三份 appFwBoot*.so 全部外部依赖在真机基础 libc/pthread/dl/rt 中 100% 可解析 ({res.stdout.strip()})")
 

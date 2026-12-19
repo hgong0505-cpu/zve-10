@@ -4,6 +4,7 @@ jiritsu_lib.py - 共用连接层（MSC auth -> 0x0336 -> 服务 auth -> 通道�
 
 被 probe/dump 脚本复用，避免每个脚本重复写认证流程。
 """
+import errno
 import os
 import struct
 import sys
@@ -257,14 +258,13 @@ def mode_hint(pids=None):
 
 
 def probe_usb_state(pid=None):
-    """判断 USB 栈状态，比「能不能 open」更准。
+    """判断 USB 栈状态，区分驱动缺失、重枚举瞬态占用与固件挂死。
 
     ok       : 枚举正常且控制传输有回应 —— 可以认证
-    hung     : 能枚举、能 claim，但控制传输超时 —— 相机固件 USB 栈挂死
-               （软件复位无效，必须拔插线/关开电源）
-    no_driver: 打不开（libusb_open 返回 NOT_SUPPORTED）—— Windows 上通常是
-               USBSTOR 把设备抢回去了，需要用 Zadig 重绑 libusbK/WinUSB
-    absent   : 看不到设备
+    busy     : WinUSB 句柄瞬态占用 (EACCES/EBUSY) —— 常见于重枚举或前序进程刚退出，应退避等待
+    hung     : 能枚举、能打开，但控制传输超时 —— 相机固件 USB 栈挂死
+    no_driver: libusb_open 返回 NOT_SUPPORTED(-12) —— 当前 PID 未绑定 WinUSB/libusbK
+    absent   : 看不到设备或正处于重枚举消失窗口 (ENODEV/ENOENT)
     """
     pid = pid or (SVC_PID if find(SVC_PID) is not None else MSC_PID)
     d = find(pid)
@@ -274,24 +274,31 @@ def probe_usb_state(pid=None):
         r = d.ctrl_transfer(0x80, 0x06, 0x0100, 0, 18, 2000)
         return 'ok' if len(r) >= 18 else 'hung'
     except NotImplementedError:
-        # libusb_open 返回 LIBUSB_ERROR_NOT_SUPPORTED(-12) 时，pyusb 会包成
-        # NotImplementedError —— 真实含义是「这个设备没绑到 libusb 驱动」，
-        # Windows 上通常是 USBSTOR 把它抢回去了。
         return 'no_driver'
     except usb.core.USBError as e:
-        # Windows: 13=EACCES(被占用)，-12=NOT_SUPPORTED
-        if getattr(e, 'errno', None) in (13, -12):
+        bec = getattr(e, 'backend_error_code', None)
+        err = getattr(e, 'errno', None)
+        if bec == -12 or err in (-12, getattr(errno, 'ENOSYS', -999)):
             return 'no_driver'
+        if bec in (-3, -6) or err in (getattr(errno, 'EACCES', 13), getattr(errno, 'EBUSY', 16)):
+            return 'busy'
+        if bec in (-4, -5) or err in (getattr(errno, 'ENODEV', 19), getattr(errno, 'ENOENT', 2)):
+            return 'absent'
         return 'hung'
     except Exception:
         return 'hung'
+    finally:
+        try:
+            usb.util.dispose_resources(d)
+        except Exception:
+            pass
 
 
 def connect_hardened(attempts=4, timeout=60, verbose=True, verify=True):
-    """带自愈的连接：先判状态，再决定是复位还是直接报可执行的结论。
+    """带自愈的连接：先判状态，再决定是无损退避、复位还是直接报可执行的结论。
 
     比盲目重试强的地方：相机 USB 栈挂死时不会白等 4×60 秒，
-    而是立刻告诉你「拔插线」。
+    重枚举瞬态 EACCES 也不会误判为缺驱动而中断。
     """
     global LAST_ERROR
     soft_done = False
@@ -307,19 +314,43 @@ def connect_hardened(attempts=4, timeout=60, verbose=True, verify=True):
                 if verbose:
                     print('  ' + LAST_ERROR)
                 return None
-            if wait_for(MSC_PID, 15) is None:
+            if wait_for(SVC_PID, 2) is None and wait_for(MSC_PID, 13) is None:
                 LAST_ERROR = '未检测到相机（0x0D95 / 0x0336 都不在）'
                 continue
+            pids = present()
 
-        st = probe_usb_state()
+        target_pid = SVC_PID if SVC_PID in pids else MSC_PID
+        st = probe_usb_state(target_pid)
+        for _ in range(6):
+            if st not in ('busy', 'absent'):
+                break
+            time.sleep(0.6)
+            pids = present()
+            if not pids:
+                st = 'absent'
+                continue
+            target_pid = SVC_PID if SVC_PID in pids else MSC_PID
+            st = probe_usb_state(target_pid)
+
         if verbose:
-            print(f'  USB 状态: {st}')
+            print(f'  USB 状态 (0x{target_pid:04x}): {st}')
         if st == 'no_driver':
-            LAST_ERROR = (f'设备被非 libusb 驱动占用 → 用 Zadig 给 '
-                          f'054C:{MSC_PID:04X} 装 WinUSB/libusbK')
+            LAST_ERROR = (f'设备 054C:{target_pid:04X} 未绑定 libusb 驱动 → '
+                          f'用 Zadig 给 054C:{target_pid:04X} 装 WinUSB/libusbK')
             if verbose:
                 print('  ' + LAST_ERROR)
             return None
+        if st == 'busy':
+            LAST_ERROR = (f'设备 054C:{target_pid:04X} WinUSB 句柄持续占用 (EACCES/EBUSY) → '
+                          f'请关闭其他占用相机的进程或稍候重试')
+            if verbose:
+                print('  ' + LAST_ERROR)
+            if i < attempts:
+                time.sleep(1.2)
+            continue
+        if st == 'absent':
+            LAST_ERROR = f'设备 054C:{target_pid:04X} 正在重枚举或已断开'
+            continue
         if st == 'hung':
             if not soft_done:
                 soft_done = True

@@ -64,6 +64,7 @@ static uint32_t rl_r40_hook_check_needs_update(void *ge)
         }
     }
     if (open != 0u) {
+        __atomic_store_n(&g_rl_h13_drain_active, 0u, __ATOMIC_RELEASE);
         if (__atomic_load_n(&g_rl_r38_ui_dirty, __ATOMIC_ACQUIRE) != 0u || vis < 2u ||
             __atomic_load_n(&g_rl_r38_need_dfb, __ATOMIC_ACQUIRE) != 0u) {
             return 0u;
@@ -71,7 +72,24 @@ static uint32_t rl_r40_hook_check_needs_update(void *ge)
         return rc;
     }
     if (__atomic_load_n(&g_rl_r38_closing_draw, __ATOMIC_ACQUIRE) != 0u) {
+        __atomic_store_n(&g_rl_h13_drain_active, 0u, __ATOMIC_RELEASE);
         return 0u;
+    }
+    if (rc == 0u && pend == 0u &&
+        __atomic_load_n(&g_rl_h13_drain_done, __ATOMIC_ACQUIRE) == 0u &&
+        __atomic_load_n(&g_rl_last_drawfb_dt_ms, __ATOMIC_ACQUIRE) >= 18u) {
+        uint64_t now_ms = g5_msec_now();
+        uint64_t end_ms = __atomic_load_n(&g_rl_last_drawfb_end_ms, __ATOMIC_ACQUIRE);
+        uint32_t skips  = __atomic_load_n(&g_rl_h13_drain_skips, __ATOMIC_ACQUIRE);
+        if (end_ms != 0ULL && now_ms >= end_ms && (now_ms - end_ms) < 10ULL && skips < 6u) {
+            __atomic_store_n(&g_rl_h13_drain_skips, skips + 1u, __ATOMIC_RELEASE);
+            __atomic_store_n(&g_rl_h13_drain_active, 1u, __ATOMIC_RELEASE);
+            return 2u;
+        }
+        __atomic_store_n(&g_rl_h13_drain_active, 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rl_h13_drain_done, 1u, __ATOMIC_RELEASE);
+    } else if (__atomic_load_n(&g_rl_h13_drain_active, __ATOMIC_ACQUIRE) != 0u) {
+        __atomic_store_n(&g_rl_h13_drain_active, 0u, __ATOMIC_RELEASE);
     }
     return rc;
 }
@@ -110,10 +128,14 @@ static int rl_r37_wrap_osal_rcv_msg_tmo(uintptr_t qid, void **pmsg, int32_t tmou
     uintptr_t lr = (uintptr_t)__builtin_return_address(0) & ~(uintptr_t)1u;
     int32_t eff_ms = tmout_ms;
     uintptr_t base = g_rl_r37_app_base;
+    int h13_draining = 0;
 
     if (base && lr >= base + RL_R37_UI_RCV_LR_MIN_OFF && lr <= base + RL_R37_UI_RCV_LR_MAX_OFF) {
         uint32_t open = __atomic_load_n(&g_rl_r38_panel_open, __ATOMIC_ACQUIRE);
-        if (__atomic_load_n(&g_rl_ge_need_present, __ATOMIC_ACQUIRE) != 0u ||
+        if (__atomic_exchange_n(&g_rl_h13_drain_active, 0u, __ATOMIC_ACQ_REL) != 0u) {
+            h13_draining = 1;
+            eff_ms = 0;
+        } else if (__atomic_load_n(&g_rl_ge_need_present, __ATOMIC_ACQUIRE) != 0u ||
             (open != 0u &&
              (__atomic_load_n(&g_rl_r38_ui_dirty, __ATOMIC_ACQUIRE) != 0u ||
               __atomic_load_n(&g_rl_r38_need_dfb, __ATOMIC_ACQUIRE) != 0u ||
@@ -153,6 +175,17 @@ static int rl_r37_wrap_osal_rcv_msg_tmo(uintptr_t qid, void **pmsg, int32_t tmou
         }
     }
     int rcv_rc = g_rl_r37_orig_rcv_tmo ? g_rl_r37_orig_rcv_tmo(qid, pmsg, eff_ms, a3) : -1;
+    if (h13_draining) {
+        if (rcv_rc != 0) {
+            __atomic_store_n(&g_rl_h13_drain_done, 1u, __ATOMIC_RELEASE);
+        } else {
+            uint32_t dm = __sync_add_and_fetch(&g_rl_h13_drain_msgs, 1u);
+            if (dm == 1u || (dm % 200u) == 0u) {
+                logf_("RL_H13_DRAIN_STAT: coalesced_msgs=%u last_dfb=%ums",
+                      (unsigned)dm, (unsigned)__atomic_load_n(&g_rl_last_drawfb_dt_ms, __ATOMIC_RELAXED));
+            }
+        }
+    }
     if (base && lr >= base + RL_R37_UI_RCV_LR_MIN_OFF && lr <= base + RL_R37_UI_RCV_LR_MAX_OFF) rl_r79_wake_fb_poll();
     return rcv_rc;
 }

@@ -57,7 +57,14 @@ def _next_jit_pad(extra: int = 0) -> int:
 cam.deploy_payload = lambda pad=0: _orig_deploy_payload(_next_jit_pad(0))
 
 
+HARD_LOCK_MSG = (
+    "FAIL | F_LEGACY_SOLIDIFY_LOCKED: solidify_deploy.py (旧版 libObj.so 在线 remount,rw /usr 方案) "
+    "已永久硬锁禁用！请改用免 Pico 纯 USB O_DIRECT 工具: python astra_usb.py install --confirm 或 restore --confirm"
+)
+
+
 def _upload_solidify_tx() -> str:
+    raise RuntimeError(HARD_LOCK_MSG)
     if not TX_LOCAL.is_file():
         raise RuntimeError(f"缺失 {TX_LOCAL}，请先运行 tools/build/build_solidify.py")
     tx_rem = f"{JIT_DIR}/astra_solidify_tx"
@@ -239,16 +246,9 @@ def main() -> int:
     for name in ("install", "restore"):
         p = sub.add_parser(name)
         p.add_argument("--confirm", action="store_true")
-    a = ap.parse_args()
-    if a.cmd == "self-test":
-        return cmd_self_test()
-    if a.cmd == "preflight":
-        return cmd_preflight()
-    if a.cmd == "install":
-        return cmd_install(a.confirm)
-    if a.cmd == "restore":
-        return cmd_restore(a.confirm)
-    return cmd_state_ctl(a.cmd)
+    ap.parse_args()
+    print(HARD_LOCK_MSG)
+    return 2
 
 
 if __name__ == "__main__":

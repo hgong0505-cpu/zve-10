@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "target_arch": "armv7-linux-gnueabi (GLIBC_2.4, e_flags=0x05000002)",
+  "license": "MIT (100% original open-source C/Thumb-2 code, 0 Sony proprietary bytes)",
+  "artifacts": {
+    "appFwBoot_ramlive.so": {
+      "size": 450624,
+      "sha256": "b5d1413877d1e934a8f7af48aef835faed48133db273888caa1a94fb4c60a907",
+      "source": "src/appFwBoot_g4host.c",
+      "role": "RAM-Live Gen5 host bridge & H11/H12/H13 UX runtime"
+    },
+    "viewUnified4_astra.so": {
+      "size": 20040,
+      "sha256": "3a0da95cd00803c2ac215759720c698d5759eb8df12dfede0e1f883d2dd0888d",
+      "source": "src/viewUnified4_astra_shim.c",
+      "role": "83-symbol demand-loaded C1/Fn view router shim"
+    },
+    "astra_usb_v4_tx": {
+      "size": 12484,
+      "sha256": "49e679df44a8984df5abc21c87899327f1462e592a85148c3e1778401cf3647d",
+      "source": "src/astra_usb_v4_tx.c",
+      "role": "Read-only mount O_DIRECT 6-rank tear-safe block transaction engine"
+    },
+    "astra_odirect_dump": {
+      "size": 8884,
+      "sha256": "54a4db46abbfccd5cae3beb63195ed64d3f653d02f06e2ccced1a26b0e7bac9a",
+      "source": "src/astra_odirect_dump.c",
+      "role": "Read-only O_DIRECT physical NAND partition dumper & SHA-256 verifier"
+    },
+    "libJit_ramlive.so": {
+      "size": 3368,
+      "sha256": "333d221b838a42ba3c4b8da0afd5a17f4f5c1aaf3c6632d41f773f4642ae0b23",
+      "source": "src/jit_ramlive_loader.c",
+      "role": "One-shot Jiritsu RAM-Live loader"
+    },
+    "libJit_exec.so": {
+      "size": 440,
+      "sha256": "2834ded1bbb451e3c7c2e44202e9772c4b66bd28b6979b70e9bb08c293c04141",
+      "source": "tools/flash/camtool/payload/jit_exec_v11.s",
+      "role": "Minimal fork+close-fd+execve Jiritsu shell runner"
+    },
+    "libObjShim.so": {
+      "size": 10920,
+      "sha256": "639bfb331b1fe71a91f79343975fa8a279e28c2df1a71c2ff3130c062a1cbe5c",
+      "source": "src/libObjShim.S",
+      "role": "Pure no-op compatibility symbol stub library for Gen5 closure"
+    },
+    "verify_closure_safe": {
+      "size": 7196,
+      "sha256": "3bf71abab1e6bfa9affbbfcf74b55e1e5b0196adcb1f9a278e54ff654164585e",
+      "source": "src/verify_closure_safe.c",
+      "role": "16MB-stack dynamic linker closure & 2730-ctor sandbox verifier"
+    }
+  }
+}

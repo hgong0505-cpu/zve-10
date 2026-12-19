@@ -82,8 +82,9 @@ static void rl_r22_hook_vdf_yuv_mute(const uint8_t *in_6b, uint32_t *out_err)
     uint8_t adj[6];
     memcpy(adj, in_6b, 6u);
     int forced = 0;
-    if (adj[0] == 0u && adj[2] != 0u && pre_st == 0u) {
-        adj[2] = 0u; /* 绕过 [SKIP] vdf_set_yuv_mute off，强制发送 VDF 0x0301 OFF */
+    if (adj[0] == 0u && adj[2] != 0u && pre_st == 0u &&
+        __atomic_load_n(&g_rl_r22_unmute_tx_cnt, __ATOMIC_ACQUIRE) == 0u) {
+        adj[2] = 0u; /* 仅首次热启解静音前绕过 .bss=0 误跳过，保留回放缩放平移 cache=1 快路径 */
         forced = 1;
     }
 
@@ -96,7 +97,7 @@ static void rl_r22_hook_vdf_yuv_mute(const uint8_t *in_6b, uint32_t *out_err)
     uint8_t post_st = p_st ? *p_st : 0xffu;
     uint32_t err_v  = out_err ? *out_err : 0xffffffffu;
     uint32_t seq    = __sync_add_and_fetch(&g_rl_r22_mute_cnt, 1u);
-    if (seq <= 64u || forced) {
+    if (seq <= 24u || forced) {
         logf_("RL_R22_YUV_MUTE #%u: in=(mute=%u b1=%u cache=%u->%u lcd=%u hdmi=%u) st=%u->%u forced=%d err=0x%x lr=+0x%x",
               seq, (unsigned)in_6b[0], (unsigned)in_6b[1], (unsigned)in_6b[2], (unsigned)adj[2],
               (unsigned)in_6b[4], (unsigned)in_6b[5], (unsigned)pre_st, (unsigned)post_st,
@@ -198,7 +199,9 @@ static int rl_r22_hook_vdf_uni(const void *buf, uint32_t len, uint32_t ctx,
     uint16_t subsys = rl_r22_u16le(b, 0u);
     uint16_t cmd    = rl_r22_u16le(b, 2u);
     if (subsys != 0x2001u) return rc;
-    if (cmd == 0x0309u) g5_rearm_tp_hw("vdf_0309");
+    static volatile uint32_t s_r22_0309_rearmed = 0u;
+    if (cmd == 0x0309u && __atomic_exchange_n(&s_r22_0309_rearmed, 1u, __ATOMIC_ACQ_REL) == 0u)
+        g5_rearm_tp_hw("vdf_0309_boot");
 
     int is_crit = rl_r22_is_crit_vdf_cmd(cmd);
     uint32_t seq = is_crit ? __sync_add_and_fetch(&g_rl_r22_uni_crit_cnt, 1u)

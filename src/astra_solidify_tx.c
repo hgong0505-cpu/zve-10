@@ -104,11 +104,9 @@ static int usr_remount(int rw)
     (void)rw;
     return 0;
 #else
-    unsigned long fl = MS_REMOUNT | (rw ? 0UL : MS_RDONLY);
-    if (mount(ASTRA_USR_DEV, ASTRA_USR_MNT, "ext2", fl, NULL) == 0) return 0;
-    char cmd[128];
-    snprintf(cmd, sizeof(cmd), "/bin/mount -o remount,%s %s", rw ? "rw" : "ro", ASTRA_USR_MNT);
-    return (system(cmd) == 0) ? 0 : -1;
+    if (rw) { fprintf(stderr, "FAIL | LEGACY_SOLIDIFY_TX_LOCKED: remount,rw /usr forbidden\n"); return -1; }
+    unsigned long fl = MS_REMOUNT | MS_RDONLY;
+    return (mount(ASTRA_USR_DEV, ASTRA_USR_MNT, "ext2", fl, NULL) == 0) ? 0 : -1;
 #endif
 }
 

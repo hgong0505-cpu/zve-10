@@ -128,8 +128,8 @@ flowchart LR
 
 ## Full-Ecosystem Hardware Capability Matrix
 
-> [!NOTE]
-> **Upcoming / in progress: Pico-free pure-USB first-time solidification (H9)** — first-time H8 solidification and lossless restore over pure USB without the RP2040 Pico BootROM injector. The offline kit and low-level blind-spot audit are complete; it is still under investigation and fixes, so keep using the Pico hardware fallback until it is released as stable.
+> [!TIP]
+> **NOW LIVE: Pico-Free & Zig-Free Pure-USB 4-Step Install & Symmetric Restore (`astra_usb.py`)** — No RP2040 Pico injector and no `ziglang` toolchain required (`prebuilt/armv7/` ships 8 zero-proprietary-byte MIT ARMv7 binaries + 78 `.zplook` film looks). Run `uv run python astra_usb.py import-gen5 --from <ZV1M2_UNPACKED_DIR>` → `doctor` (bind Zadig `WinUSB` to **both** `054C:0D95` and `054C:0336` on Windows, keep `MAPS_V4_HITS=0` by not pressing `Fn`/`C1` before USB) → `install --confirm` (default `--c1-idx 63` Self-timer during Bracket for single-press `C1` entry, with H11–H13 touch/playback optimizations) → `restore --confirm`. For AI-assisted pitfall-free flashing, paste the prompt from **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** into Claude Code, Cursor, Codex, or Gemini CLI.
 
 ### Cross-Generation Capture Core
 

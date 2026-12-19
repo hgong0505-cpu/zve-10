@@ -133,7 +133,16 @@ def cmd_sandbox_test() -> int:
     return 1
 
 
+def _reject_usr_write(subcmd: str) -> int:
+    print(
+        f"FAIL | F_LEGACY_USR_WRITE_LOCKED: usb_safe_deploy.py '{subcmd}' (在线 remount,rw /usr 或写 /setting) "
+        "已永久硬锁禁用！请改用: python astra_usb.py install --confirm 或 restore --confirm"
+    )
+    return 2
+
+
 def cmd_install_shim(confirm: bool) -> int:
+    return _reject_usr_write("install-shim")
     shim = OUT / "appFwBoot_usb_safe.so"
     exp = sha256_file(shim)
     print(f"[*] 准备安装防砖垫片 {shim.name} ({shim.stat().st_size:,} B, sha256={exp})")
@@ -177,6 +186,7 @@ def check_imdb_preconditions() -> list[str]:
 
 
 def cmd_patch_tx(key: str, revert: bool, confirm: bool) -> int:
+    return _reject_usr_write("patch-revert" if revert else "patch-apply")
     rc = json.loads((RECIPES / RECIPE_ALIAS[key]).read_text(encoding="utf-8"))
     target = rc["target_file"]
     orig_sha = rc["expected_patched_sha256"] if revert else rc["expected_sha256"]
@@ -220,6 +230,8 @@ def cmd_patch_tx(key: str, revert: bool, confirm: bool) -> int:
 
 
 def cmd_mode(action: str) -> int:
+    if action != "status":
+        return _reject_usr_write(f"mode {action}")
     cmds = {
         "status": f"ls -la {STATE_DIR} /log/astra {BK_DIR} 2>&1; echo ---FAIL_V2---; cat {STATE_DIR}/fail_v2 2>/dev/null; echo ---TRIPPED---; cat {STATE_DIR}/auto_tripped 2>/dev/null; echo ---BOOT_LOG---; cat /log/astra/boot.log 2>/dev/null",
         "disable": f"mkdir -p {STATE_DIR} && touch {STATE_DIR}/disable && rm -f {STATE_DIR}/enable {STATE_DIR}/try_once && sync && echo MODE=DISABLE",

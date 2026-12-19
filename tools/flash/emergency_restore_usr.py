@@ -141,7 +141,15 @@ def try_once() -> bool:
     return False
 
 
+HARD_LOCK_MSG = (
+    "FAIL | F_LEGACY_EMERGENCY_USR_LOCKED: emergency_restore_usr.py (旧在线 remount,rw /usr 恢复脚本) "
+    "已永久硬锁禁用！请改用: python astra_usb.py restore --confirm 或 Pico Fastboot flash_robust.py"
+)
+
+
 def main() -> int:
+    print(HARD_LOCK_MSG, flush=True)
+    return 2
     if "--self-check" in sys.argv:
         if not TX_LOCAL.is_file():
             print(f"FAIL | E01_MISSING_TX ({TX_LOCAL})")

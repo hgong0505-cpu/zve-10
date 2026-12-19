@@ -9,10 +9,7 @@
  *      - appFw+0x0054dd30 (cmp.w sb,#2; beq -> b #0x54dd88; nop, 在保留 0x54dd20 sb 初始化的前提下
  *        旁路 ZV-1M2 边角防误触斜角裁切，根治菜单右上角胶囊与取景边角图标首点丢事件)；
  *      - appFw+0x0074e718 (cmp r0,#2 -> #0, 1 行拖拽滚屏)；
- *   3. 反汇编 appFw+0x54dba2(touch_up) 与 +0x74e896(MenuGroup::onMouseEvent) 证实：抬手前瞬时补发的
- *      postMouseMove 一旦因拇指剥离滚动越过窄阈值，会触发 MenuGroup 抢夺鼠标捕获 (+0x74e90a) 或误触发
- *      GestureAnalyzer Flick(EventType=11, +0xacb5=1) 吞掉点击；通过拦截 +0x54dba6 抬手冗余 Move、放宽点按
- *      稳态半径至 18~22px、左栏 [52..414] 居中钳位及 65ms 同键去重，实现一级菜单与实时取景 UI 单击一次即响。
+ *   3. 拦截 +0x54dba6 抬手冗余 Move，菜单与边缘栏保持防剥离稳态半径，取景画布与回放缩放启用低死区跟手追踪。
  */
 
 #ifdef ZVE10_RAMLIVE
@@ -122,6 +119,7 @@ static void rl_r35_hook_post_mouse_move(void *ws, uint8_t id, int16_t x, int16_t
     int16_t adj_x = x, adj_y = y;
 
     if (id < 16u && g_rl_r54_slot_sw[id]) return;
+    if (id < 16u && !g_rl_r35_slot_down[id]) { g_rl_r17_last_mx = x; g_rl_r17_last_my = y; }
     rl_r75_prep_ws_touch(ws, id, scr, (id < 16u) ? (int)g_rl_r35_slot_down[id] : 1);
     if (id < 16u && !g_rl_r35_slot_down[id]) {
         if (is_menu && x >= 0 && x <= x_lim && y >= 46 && y <= 424) {

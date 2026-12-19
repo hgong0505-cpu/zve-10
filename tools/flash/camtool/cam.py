@@ -10,8 +10,8 @@ cam.py - ZV-E10 调试工具集
   cam.py info                      设备信息（固件版本、分区、挂载）
   cam.py doctor                    自检（连通性、备份完整性、载荷就绪）
   cam.py parts [--probe]           分区表
-  cam.py backup [dev...] [--all]   备份分区
-  cam.py restore <dev> [--confirm] [--force]   还原分区
+  cam.py backup  [已硬锁禁用]      非 O_DIRECT 缓冲备份已禁用 -> 请改用 python astra_usb.py backup
+  cam.py restore [已硬锁禁用]      裸分区缓冲覆写已禁用 -> 请改用 python astra_usb.py restore --confirm
   cam.py verify [dev...]           重读校验备份
 
   [文件]
@@ -77,14 +77,8 @@ cam.py - ZV-E10 调试工具集
   cam.py reset                     USB 硬复位（连接层已内置，手动兜底）
   cam.py wait [秒]                 等设备出现并报告状态
 
-  [静态固化补丁 (A7C2 架构模式)]
-  cam.py patch list                列出所有可用功能配方 (Recipes)
-  cam.py patch dryrun <recipe>     本地离线校验、反汇编机器码审计与 Diff 比对
-  cam.py patch check <recipe>      切片读取真机目标偏移字节并判定状态
-  cam.py patch apply <recipe> [--confirm]  执行精准原地覆写 + 回读校验 + 自动回滚
-  cam.py patch revert <recipe> [--confirm] 一键原子还原原厂官方字节
-  cam.py patch write <tgt> <off> <hex|file> [--confirm] 底层安全原地覆写 (patch_writer)
-  cam.py patch build-writer        重新编译纯汇编 patch_writer 载荷
+  [静态固化补丁 (已硬锁禁用)]
+  cam.py patch   [已硬锁禁用]      在线 remount,rw /usr 原地补丁已禁用 -> 请改用 python astra_usb.py install --confirm
 
 示例:
   cam.py sh "uname -a"
@@ -111,7 +105,10 @@ sys.path.insert(0, HERE)
 from jiritsu_lib import connect  # noqa: E402
 from camdata import BACKUP_DIR, DATA_ROOT, EVIDENCE_DIR, PAYLOAD_DIR  # noqa: E402
 
+_PREBUILT_EXEC = os.path.abspath(os.path.join(HERE, '..', '..', '..', 'prebuilt', 'armv7', 'libJit_exec.so'))
 PAYLOAD = os.path.join(PAYLOAD_DIR, 'libJit_exec.so')
+if not os.path.exists(PAYLOAD) and os.path.exists(_PREBUILT_EXEC):
+    PAYLOAD = _PREBUILT_EXEC
 
 REMOTE_DIR = '/tmp/jiritsu'
 R_RUN = f'{REMOTE_DIR}/run.sh'
@@ -203,16 +200,23 @@ def ensure_mount():
     """确保 /tmp/jiritsu 已挂载（nflasha6）。
 
     删除 libJit.so 会触发 Jiritsu 的崩溃恢复，导致它把分区卸掉。
-    此时路径读取返回 130，但分区数据完好 —— 发 JIRITSU_MOUNT(0x4002) 即可恢复。
+    此时路径读取返回 130，但分区数据完好 —— 发 JIRITSU_MOUNT(0x4002) 即可恢复；
+    无 tmmc.jit 的机身上已挂载时 MOUNT 返回 0x10000006，属正常就绪态。
     """
     j = C()
-    st, _ = j.read_file('/tmp/jiritsu/tmmc.jit')
-    if st == 0:
-        return True
+    for probe in ('/tmp/jiritsu/tmmc.jit', R_RUN):
+        st, _ = j.read_file(probe)
+        if st == 0:
+            return True
     st, _ = j.jiritsu(0x4002)
+    if st == 0x10000006:
+        return True
     time.sleep(0.6)
-    st, _ = j.read_file('/tmp/jiritsu/tmmc.jit')
     if st == 0:
+        print('（已自动重新挂载 /tmp/jiritsu）')
+        return True
+    st2, _ = j.read_file('/tmp/jiritsu/tmmc.jit')
+    if st2 == 0:
         print('（已自动重新挂载 /tmp/jiritsu）')
         return True
     print(f'警告: /tmp/jiritsu 未挂载，MOUNT 返回 '
@@ -333,6 +337,8 @@ def cmd_parts(probe=False):
 
 
 def cmd_backup(devs, all_=False):
+    die('FAIL | F_LEGACY_CAM_BACKUP_LOCKED: cam.py backup (无 O_DIRECT 缓冲读分区) 已硬锁禁用，'
+        'WARMBOOT 下会被 WBI1 Page 0 页缓存遮蔽制造脑裂镜像！请改用: python astra_usb.py backup', 2)
     os.makedirs(BACKUP_DIR, exist_ok=True)
     targets = list(PARTS) if all_ else (devs or ['nflasha4', 'nflasha6', 'nflasha7', 'nflasha15'])
     print(f'备份 {len(targets)} 个分区 -> {BACKUP_DIR}')
@@ -352,6 +358,8 @@ def cmd_backup(devs, all_=False):
 
 
 def cmd_restore(dev, confirm=False, force=False):
+    die('FAIL | F_LEGACY_CAM_RESTORE_LOCKED: cam.py restore (裸分区缓冲整盘覆写) 已硬锁禁用！'
+        '请改用 6 级防撕裂对称还原: python astra_usb.py restore --confirm', 2)
     if dev in RESTORE_BLOCKED:
         die(f'{dev} 在禁止列表内（暖启动镜像，写坏可能影响开机）')
     local = os.path.join(BACKUP_DIR, f'{dev}.bin')
@@ -728,7 +736,10 @@ def cmd_mount(args):
     if not args:
         die('用法: cam.py mount <dev> [挂载点] [--rw]  例: cam.py mount nflasha1')
     dev = args[0]
-    mnt = args[1] if len(args) > 1 else f'/tmp/mnt_{dev.replace("/dev/", "")}'
+    dev_short = dev.replace('/dev/', '')
+    if rw and dev_short in ('nflasha2', 'nflasha3', 'nflasha5', 'nflasha7', 'nflasha15'):
+        die(f'FAIL | F_PROTECTED_RW_MOUNT_LOCKED: 严禁以 --rw 挂载受保护分区 {dev_short}！', 2)
+    mnt = args[1] if len(args) > 1 else f'/tmp/mnt_{dev_short}'
     if not dev.startswith('/dev/'):
         dev = '/dev/' + dev
 
@@ -1501,10 +1512,7 @@ def main():
         devs = [a for a in args if not a.startswith('--')]
         cmd_backup(devs, '--all' in args)
     elif cmd == 'restore':
-        if not args:
-            die('用法: cam.py restore <dev> [--confirm] [--force]')
-        dev = [a for a in args if not a.startswith('--')][0]
-        cmd_restore(dev, '--confirm' in args, '--force' in args)
+        cmd_restore(args[0] if args else '', '--confirm' in args, '--force' in args)
     elif cmd == 'verify':
         return 1 if cmd_verify([a for a in args if not a.startswith('--')]) else 0
 
@@ -1686,10 +1694,10 @@ def main():
     elif cmd == 'wait':
         return cmd_wait(int(args[0]) if args else 120)
 
-    # --- 静态固化补丁 (A7C2 模式) ---
+    # --- 静态固化补丁 (已硬锁禁用) ---
     elif cmd == 'patch':
-        from patch_engine import cmd_patch
-        return cmd_patch(args)
+        die('FAIL | F_LEGACY_CAM_PATCH_LOCKED: cam.py patch (在线 remount,rw /usr 原地覆写) 已硬锁禁用！'
+            '请改用: python astra_usb.py install --confirm 或 restore --confirm', 2)
 
     else:
         die(f'未知命令: {cmd}\n\n{USAGE}')

@@ -1,17 +1,15 @@
 # ZV-E10 ASTRA Gen5 新固化方案：Agent 自动刷入执行索引 (`AGENT_FLASH_INDEX.md`)
 
 > **适用机型与固件**：Sony ZV-E10 · 系统固件 `v2.03` (`30110_06.2026060501`)  
-> **方案代号**：H8 — `viewUnified4.so` (`ino=46892`) 符号级 `C1/Fn` 分流 + 块树零拷贝离线洁净 `ext2` 差量固化  
-> **工作区绝对根目录**：`C:\Users\Administrator\.gemini\antigravity\scratch\ZVE10-Astra-Bundle\ZVE10-Astra-Public`  
-> **当前进度快照（2026-12-18）**：**Stage 1（开机 USB 态清理旧残留 + `/log/astra_g5` 全资产哈希校验同步 + `fail_v2=0` 重置）已实测完成**（作业 `job-20261218-043610-044-5cc980`, `exitCode=0`）；当前仅待执行 **Stage 2（Fastboot `18D1:4EE0` 5 分片 1.25 MiB 差量刷入与双路径验收）**。
+> **重要路由说明**：常规首次刷入、日常更新与无损还原已升级为**免 Pico / 免 Zig 纯 USB 方案（`astra_usb.py`）**，请优先遵循根目录 **[`AGENTS.md`](AGENTS.md)**！本文件仅在 `/usr` 损坏无法正常开机、需动用 **RP2040 Pico BootROM 串口注入进 Fastboot (`18D1:4EE0`) 硬件救砖**时使用。  
+> **工作区根目录**：`<本仓库克隆根目录>`
 
 ---
 
-## 0. Agent 启动必读：工作目录与当前真机基线
+## 0. Agent 启动必读：工作目录与环境要求
 
-1. **强制切换工作目录（防旧账本误导）**：
-   - 部分 MCP 服务默认进程目录在 `C:\Users\Administrator\mcp-superassistant`（该目录下有一份废弃的 20 行旧账本，**严禁读取**）。
-   - 所有命令必须先显式切换到：`C:\Users\Administrator\.gemini\antigravity\scratch\ZVE10-Astra-Bundle\ZVE10-Astra-Public`，并设置环境变量 `$env:PYTHONUTF8 = "1"`。
+1. **强制切换工作目录与 UTF-8 编码**：
+   - 所有命令必须先显式切换到本仓库克隆根目录，并设置环境变量 `$env:PYTHONUTF8 = "1"`。
 2. **已完成的 Stage 1 真机实测状态（无需重复在线修改）**：
    - `/dev/nflasha5` 起始 512 字节 `WBI1` 引导头已回读比对：`magic = b'WBI1'`，与 `firmware/backup/nflasha5.bin[:512]` **逐字节一致**。
    - `/usr` (`/dev/nflasha15`) 处于纯净原厂只读基线，4 项核心文件实测 SHA-256 如下：
@@ -75,7 +73,7 @@ Agent 在发起任何硬件写操作前，必须离线校验以下文件的路�
 ### Gate G0：主机离线产物哈希与 Dry-Run 预检（不连机即可跑）
 ```powershell
 $env:PYTHONUTF8 = "1"
-Set-Location "C:\Users\Administrator\.gemini\antigravity\scratch\ZVE10-Astra-Bundle\ZVE10-Astra-Public"
+# 确保当前位于仓库克隆根目录
 
 @'
 import hashlib

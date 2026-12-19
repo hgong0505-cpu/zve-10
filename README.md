@@ -2,34 +2,34 @@
 
 [English](README.en.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [开源展示页](docs/index.html)
 
-> 将 **Sony ZV-1M2（Gen 5 ASTRA）** 新版触控菜单 UI 与全交互/影像生态跨代移植至 **Sony ZV-E10（Gen 4，FW 2.03）** 的开源工程：纯内存热接管（RAM-Live）+ H8 符号级分流与 `ext2` 块树零拷贝离线固化。
+> 将 **Sony ZV-1M2（Gen 5 ASTRA）** 新版触控菜单 UI 与全交互/影像生态跨代移植至 **Sony ZV-E10（Gen 4，FW 2.03）** 的开源工程：纯内存热接管（RAM-Live）+ 免 Pico / 免 Zig 纯 USB 只读挂载态 `O_DIRECT` 6 级防撕裂固化与一键对称无损还原（`astra_usb.py`）。
 
 <p>
-  <img src="https://img.shields.io/badge/Audience-Developers%20Only-critical" height="20" alt="Audience: Developers Only">
   <img src="https://img.shields.io/badge/Target-Sony%20ZV--E10%20FW%202.03-2ea44f" height="20" alt="Target: Sony ZV-E10 FW 2.03">
-  <img src="https://img.shields.io/badge/Architecture-RAM--Live%20%2B%20H8%20Zero--Copy%20Solidify-ff5a00" height="20" alt="Architecture: RAM-Live + H8 Zero-Copy Solidify">
+  <img src="https://img.shields.io/badge/Install-Pure%20USB%20(Pico--Free%20%2F%20Zig--Free)-007ec6" height="20" alt="Install: Pure USB (Pico-Free / Zig-Free)">
+  <img src="https://img.shields.io/badge/Architecture-RAM--Live%20%2B%20O__DIRECT%206--Rank%20Solidify-ff5a00" height="20" alt="Architecture: RAM-Live + O_DIRECT 6-Rank Solidify">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" height="20" alt="License: MIT"></a>
   <a href="docs/index.html"><img src="https://img.shields.io/badge/Showcase-GitHub%20Pages-181717?logo=githubpages&logoColor=white" height="20" alt="Showcase Page"></a>
 </p>
 
 > [!CAUTION]
-> **仅面向开发者 · 禁止普通用户刷入（防变砖警示）**
-> 本项目处于实验性工程研发阶段，**仅面向具备嵌入式 Linux、ARM 逆向、Fastboot/UART 硬件调试与救砖能力的开发者**。**严禁普通用户直接编译或向真机刷入固件**：分区基线不匹配、熔断计数未复位或误写 `WBI1` 扇区都可能导致相机无法开机。首次真机固化当前仍需 RP2040 Pico BootROM 注入器作为硬件兜底；免 Pico 的纯 USB 首次固化（H9）仍处于研究阶段，尚未作为稳定路径发布。
+> **风险告知与适用范围（操作前必读）**
+> 本项目属于相机底层系统级跨代移植实验工程，**仅支持官方固件 `FW 2.03`（`30110_06.2026060501`）的 Sony ZV-E10**。当前**免 Pico / 免 Zig 纯 USB 四步方案（`astra_usb.py`）**已通过离线全矩阵门禁（`OSS01..OSS06`）与真机纯 USB 首次固化/对称还原全闭环验证（`H9-R4` / `H10..H13`），无需拆机或焊接调试器；RP2040 Pico BootROM 注入器仅作为极端情况（`/usr` 无法挂载启动）下的底层硬件救砖兜底。操作者仍须严格遵守下方电源与退场顺序，自行承担设备改装风险。
 
 > [!WARNING]
 > **版权、免责与硬件绝对红线（必读）**
-> 1. **零专有固件分发**：本仓库**不包含**任何 Sony 专有固件、分区镜像、共享库（`.so`）或 UI 资源（`appFw.so`、`libObj.so`、`nflasha15.bin` 等）。`firmware/` 与 `build_out/` 已由 `.gitignore` 忽略；复现者须自备合法持有的设备备份与官方固件提取。
-> 2. **硬件绝对红线**：只允许写 `nflasha15`（`/usr`，起始 LBA `0x16C000`）；**严禁触碰** `nflasha5`（`0x2C000` `WBI1` 暖启动快照头）、`nflasha2`（`/setting` 出厂标定）、`nflasha3`（`/system` 内核与系统）、`nflasha7`（`/` 根文件系统）。调用 `flash_robust.py` 时严禁传入 `--allow-wbi` 或 `--no-verify`。
-> 3. **禁用废弃脚本与旧协议**：**严禁执行**已废弃的在线固化脚本 `solidify_deploy.py`、**严禁在相机开机态执行** `mount -o remount,rw /usr`，也**严禁混用**旧协议脚本 `check_image.py` 或旧载荷 `tools/flash/hardware/fastboot_zve10.bin`。现行唯一标准为 Toolkit Fastboot 协议（`tools/flash/hardware/stage1.bin` → `stage2-flash.bin`）。
-> 4. **刷机前置备份**：任何真机写操作前，务必完整备份本机原厂 `nflasha15.bin`（314,572,800 B）与 `nflasha5.bin`（62,914,560 B），并先阅读 [AGENT_FLASH_INDEX.md](AGENT_FLASH_INDEX.md)。
+> 1. **零专有固件分发（BYOF）**：本仓库（含 `prebuilt/armv7/` 8 件纯自研 MIT 预编译载荷）**不包含任何一字节** Sony 专有固件、分区切片、共享库或专有字库。`firmware/`、`build_out/` 与 `.astra_local/` 已由 `.gitignore` 严格拦截；使用者须自备合法持有的 ZV-1M2 官方固件解包文件并通过 `astra_usb.py import-gen5` 在本地纯 Python 转换导入。
+> 2. **硬件绝对红线**：仅允许通过 `astra_usb.py`（或救砖时的 `flash_robust.py`）写入 `/dev/nflasha15`（`/usr`，起始 LBA `0x16C000`）经 4KB 禁区隔离的 12 个差分页；**严禁触碰** `nflasha5`（`0x2C000` `WBI1` 暖启动快照）、`nflasha2`（`/setting` 出厂标定）、`nflasha3`（`/system` 内核）、`nflasha7`（`/` 根文件系统）。
+> 3. **历史高危脚本已永久硬锁禁用**：仓库内旧版在线挂载写 `/usr` 与非 `O_DIRECT` 缓冲读写入口——包括 `solidify_deploy.py`、`emergency_restore_usr.py`、`usb_safe_deploy.py` 的写子命令（`install-shim` / `patch-apply` / `patch-revert` / 写模式）、`cam.py` 的缓冲 `backup` / `restore` / `patch` 及受保护分区 `--rw` 挂载——**均已在代码层永久硬锁（`rc=2` 拒绝执行）**；**严禁在真机执行** `mount -o remount,rw /usr` 或用无 `O_DIRECT` 的 `busybox dd` 备份挂载态分区。
+> 4. **防覆盖原厂金库**：`astra_usb.py backup / install` 首次连机会自动以 `O_DIRECT` 导出本机原厂四分区并加只读锁封存至 `.astra_local/vault/<wbi_id>/factory/`，据此动态合成绑定该机自身的 `v4_usb_tx.bundle`，绝不跨机混用静态分区页。
 
 > [!IMPORTANT]
-> **基线、范围与文档权威性**
-> - **唯一目标基线**：Sony ZV-E10 `FW 2.03`（`30110_06.2026060501`）；原厂 `/usr` 镜像 SHA-256 为 `d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821`。其他固件版本不得直接套用 H8 镜像与门禁判据。
-> - **H8 是当前唯一推荐的真机固化路径**：`viewUnified4.so` 符号级 `C1/Fn` 分流 + 离线洁净 `ext2` 镜像 + Toolkit Fastboot 5 分片差量刷入。旧文档 [docs/hardware-flashing-and-recovery.md](docs/hardware-flashing-and-recovery.md) 与 [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) 中残留的 `check_image.py` / 在线固化 / `build_prod_image.py` 流程仅作历史参考，**不得与 H8 混用**；H8 操作规程以 [AGENT_FLASH_INDEX.md](AGENT_FLASH_INDEX.md) 为准。
-> - **展示页**：[docs/index.html](docs/index.html) 可直接本地打开；已通过 GitHub Pages 发布，部署地址为 `https://hgong0505-cpu.github.io/zve-10/`（仓库地址：`https://github.com/hgong0505-cpu/zve-10`）。
+> **基线、默认触发键与文档权威性**
+> - **唯一目标固件**：Sony ZV-E10 `FW 2.03`（`/version.txt` = `30110_06.2026060501`）；5 重跨 SKU 门禁（`G-EXT2` / `G-PURE` / `G-V4ABI` / `G-G4SIG` / `G-WBI`）会自动核验每台相机的 `ext2` 几何、ABI 符号与 `WBI1` 零驻留安全性（开发者参考机原厂 `/usr` SHA-256 为 `d9ad9954...`，固化后为 `f27687e2...`）。
+> - **首选推荐路径**：普通用户与日常维护统一使用 **[免 Pico / 免 Zig 纯 USB 四步快速开始](#免-pico--免-zig-纯-usb-四步快速开始推荐)**（`astra_usb.py`，默认 `c1_v4_idx=63` 绑定**［阶段曝光中自拍定时］**实现单按 `C1` 秒进五代，`Fn` 原生直通四代）。[AGENT_USB_SOLIDIFY_INDEX.md](AGENT_USB_SOLIDIFY_INDEX.md) 与 [AGENT_UX_FIX_INDEX.md](AGENT_UX_FIX_INDEX.md) 为现行纯 USB 权威索引；[AGENT_FLASH_INDEX.md](AGENT_FLASH_INDEX.md) 为 Pico Fastboot 硬件救砖规程；旧文档 `docs/hardware-flashing-and-recovery.md` 与 `OPERATIONS_RUNBOOK.md` 仅作历史归档参考。
+> - **展示页**：[docs/index.html](docs/index.html) 可直接本地打开；GitHub Pages 地址为 `https://hgong0505-cpu.github.io/zve-10/`（仓库：`https://github.com/hgong0505-cpu/zve-10`）。
 
-**快速导航：** [开源展示页](docs/index.html) · [架构原理](docs/architecture.md) · [移植方法论](docs/methodology.md) · [H8 刷入索引](AGENT_FLASH_INDEX.md) · [逆向账本](RE_LEDGER.md) · [迭代复盘](docs/new-menu-and-solidify-retrospective.md)
+**快速导航：** [纯 USB 四步快速开始](#免-pico--免-zig-纯-usb-四步快速开始推荐) · [AI Agent 一键刷机提示词](#用-ai-agent-自动引导刷机一键复制防踩坑提示词) · [Zadig 双 PID 驱动指引](#windows-zadig-双-pid-驱动配置指引首次必做) · [AGENTS.md 规范](AGENTS.md) · [开源展示页](docs/index.html) · [Pico 救砖索引](AGENT_FLASH_INDEX.md) · [逆向账本](RE_LEDGER.md)
 
 ---
 
@@ -49,7 +49,7 @@
 
 在不改写 `/usr`、不写 `/setting`、不触碰 `WBI1` 的前提下，于四代宿主 `im.elf` 进程内完成五代 ASTRA 的热接管：
 
-- **64 项模块化源码清单**：`tools/build/build_ramlive.py` 约束 60 个 `src/` C/ASM 模块 + 3 个辅助脚本 + 构建器自身共 64 项，单文件强制 `<= 300` 行；产物 `build_out/appFwBoot_ramlive.so`（`446,272 B`，ARMv7 Thumb-2，`e_flags=0x05000002`，`GLIBC <= 2.4`）唯一导出 `astra_ramlive_trigger`。
+- **64 项模块化源码清单**：`tools/build/build_ramlive.py` 约束 60 个 `src/` C/ASM 模块 + 3 个辅助脚本 + 构建器自身共 64 项，单文件强制 `<= 300` 行；产物 `prebuilt/armv7/appFwBoot_ramlive.so`（`450,624 B`，`sha256=b5d1413877d1e934...`，ARMv7 Thumb-2，`e_flags=0x05000002`，`GLIBC <= 2.4`，已合入 H10..H13 触控/回放/IPC 体验修复）唯一导出 `astra_ramlive_trigger`。
 - **16MB 独立工作线程栈**：安全通过 `appFw.so` 的 2,730 个 `.init_array` 全局构造函数（最大单帧 3.28 MB），避免 `im.elf` 默认小栈溢出与 32-bit VMA 耗尽；同时对 `__assert_fail` / `abort` 做非致命免疫，并对 `condition_variable::wait` 做超时兜底。
 - **零 `/setting` 写盘与配置内存影子隔离**：`r27_backup.h` 拦截五代 `Backup_nread_multi` 与全部 `Backup_write/sync/reset` GOT 槽位，五代配置只存在于内存影子，绝不污染四代 `/setting` 出厂标定（`M05` 静态扫描零 `/setting` 写入路径）。
 - **零落盘修改 `im.elf` / `libObj.so` / `viewUnified2.so`**：仅做内存内 `libMWF.so` COW 影子继承补丁与 `/log/astra_g5/share/app` 绑定挂载；四代宿主、镜头通信、触控（`0x026c`）与硬件 GLES 由 `g4_handoff_real_device` 逆序停靠四代 RM 后无缝交接。
@@ -63,11 +63,14 @@
 **H8 实现原理**：
 
 - **块树零拷贝过户**：利用 `/lib` 目录 inode `46737`（`size=6144`，6 个目录块）中第 6 块 `53600` 末尾的 `760 B` 空隙，离线将原厂 `3,287,604 B` 的 `viewUnified4.so`（`ino=46892`，`i_blocks=6450`，3,225 个数据块）零拷贝过户至同块组的 `viewUnified4_orig.so`（`ino=46771`）——**不复制任何数据块**，仅拆分目录项 `rec_len` 并新增一个 inode；随后在 `ino=46892` 写入 `20,040 B` 的分流垫片 `viewUnified4_astra.so`（新增 21 个 1KB 块：20 个数据块 + 1 个一级间接块）。
-- **83 个 `View*ToInstance` 导出符号精准分流**：
-  - `idx=28`（`ViewFnMenuToInstance`）与其余 81 个非触发视图：100% 直通 `viewUnified4_orig.so`，物理 `Fn` 秒开原厂四代快捷菜单；
-  - `idx=51`（`ViewPictureProfileToInstance`，拍摄 `C1` 绑定「图片配置文件」）：独占触发 `astra_ramlive_trigger()`，经六重 Fail-Closed 门禁后约 1–2 秒切入五代 ASTRA；
-  - 门禁拒绝时自动回退原厂四代对应视图；`/log/astra_state/c1_v4_idx` 可在免重刷情况下切换 `0..82` 中除 `28` 外的任意独占视图。
-- **5 个 256 KiB 差异分片（1.25 MiB）**：相对原厂 `300 MiB` `/usr` 镜像，全盘仅 `28` 个 1KB 块（`28 KiB` 脏页）不同，合并为 `5` 个 256 KiB 分片：
+- **83 个 `View*ToInstance` 导出符号精准分流（H10 单按直达）**：
+  - `idx=28`（`ViewFnMenuToInstance`）与其余 81 个非触发视图：直通 `viewUnified4_orig.so`，物理 `Fn` 秒开原厂四代快捷菜单；
+  - **`idx=63`（默认首选：`ViewSelfTimerOnBracketToInstance`，四代拍摄 `C1` 绑定［阶段曝光中自拍定时］）**：照片 / 动态影像 / S&Q 三态首按无二级列表弹窗，单按一次 `C1` 直接触发 `astra_ramlive_trigger()`，经六重 Fail-Closed 门禁后约 1–2 秒切入五代 ASTRA（备选单按直达索引：`18`［变焦范围］、`27`［闪光补偿］；`11` 与 `28` 已列入硬黑名单防误触）；
+  - 门禁拒绝时自动回退原厂四代对应视图；通过 `astra_usb.py update-ramlive --c1-idx <idx>` 可在**零触碰 `/usr`** 下随时热更新引导器或切换触发索引。
+- **H9 免 Pico 纯 USB 只读态 `O_DIRECT` 6 级防撕裂事务（`astra_usb_v4_tx`）**：
+  - 真机内核在 `/usr` 保持 `ext2 ro` 只读挂载且 `MAPS_V4_HITS=0` 时允许 `open("/dev/nflasha15", O_RDWR|O_DIRECT)` 直通 `mumin` FTL 同步写透物理 NAND（避开 `remount,rw` 元数据失步与 `WBI1` `s_sbh Page 0` 页缓存遮蔽）；
+  - `tools/usb_solidify/` 采用 4KB 禁区感知分配器将全盘仅有的 **28 个 1KB 差异块**严格隔离进 **12 个互不跨阶段的 4KB 页**（`AV4B0001` 事务包），按正序 `10(DATA)→20(OINO)→25(BMAP)→30(LDIR)→40(V4IN)→50(SBGD)` 安装、逆序 `10(V4IN)→20(LDIR)→30(BMAP)→35(OINO)→40(DATA)→50(SBGD)` 对称还原，任意时刻拔线掉电均可幂等续跑收敛或保持原厂可读。
+- **12 个 4KB 页 / 5 个 256 KiB 差异分片（开发者参考机基线）**：相对原厂 `300 MiB` `/usr` 镜像，全盘仅 `28` 个 1KB 块（`28 KiB` 脏页）不同：
 
 | Chunk | 物理偏移 | 差异 1KB 块 | 脏数据量 | 作用 |
 | :---: | :---: | :--- | ---: | :--- |
@@ -83,53 +86,49 @@
 
 | 产物 | 路径 | 大小（Bytes） | SHA-256（前 16 位） | 说明 |
 | :--- | :--- | ---: | :--- | :--- |
-| RAM-Live 引导器 | `build_out/appFwBoot_ramlive.so` | 446,272 | `b897e9951d240263` | `M01..M09 PASS`；唯一导出 `astra_ramlive_trigger` |
-| H8 分流垫片 | `build_out/viewUnified4_astra.so` | 20,040 | `3a0da95cd00803c2` | 83 导出符号；`GLIBC_2.4`；零构造函数写盘 |
-| H8 目标 `/usr` 镜像 | `build_out/nflasha15_v4shim.bin` | 314,572,800 | `f27687e2eb8354f0` | `V01..V08 PASS`；5 × 256 KiB 差异分片 |
-| 原厂 `/usr` 基线 | `firmware/backup/nflasha15.bin` | 314,572,800 | `d9ad99548522727a` | FW 2.03（`30110_06.2026060501`）；`--diff-from` 基准 |
-| 原厂 `WBI1` 备份 | `firmware/backup/nflasha5.bin` | 62,914,560 | `aa584ec93b17f786` | 前 4 字节 `WBI1`；只读参照，常规刷机零写入 |
-| Pico Stage1 载荷 | `tools/flash/hardware/stage1.bin` | 7,636 | `8573b5d1a1e18b0b` | BootROM 注入，与 `stage2-flash.bin` ABI 配对 |
-| Stage2 刷写驱动 | `tools/flash/toolkit_fastboot/prebuilt/stage2-flash.bin` | 10,228 | `902ed1050f49c84e` | 1 MiB Sparse + Darwin `0x16` 保活 |
+| RAM-Live 引导器 | `prebuilt/armv7/appFwBoot_ramlive.so` | 450,624 | `b5d1413877d1e934` | `M01..M09 PASS`；含 H10..H13 修复；唯一导出 `astra_ramlive_trigger` |
+| H8 分流垫片 | `prebuilt/armv7/viewUnified4_astra.so` | 20,040 | `3a0da95cd00803c2` | 83 导出符号；`GLIBC_2.4`；零构造函数写盘 |
+| 纯 USB 6 级事务器 | `prebuilt/armv7/astra_usb_v4_tx` | 12,484 | `49e679df44a8984d` | `/usr ro` 挂载态 `O_DIRECT` 正/逆向 6 级防撕裂块写入 |
+| `O_DIRECT` 备份器 | `prebuilt/armv7/astra_odirect_dump` | 8,884 | `54a4db46abbfccd5` | 绕过 `WBI1 Page 0` 页缓存遮蔽直读物理 NAND + 整盘 SHA-256 |
+| 参考机固化 `/usr` | `build_out/nflasha15_v4shim.bin` | 314,572,800 | `f27687e2eb8354f0` | `V01..V08 PASS`；12 个 4KB 页 / 28 个 1KB 差异块 |
+| 参考机原厂 `/usr` | `firmware/backup/nflasha15.bin` | 314,572,800 | `d9ad99548522727a` | FW 2.03（`30110_06.2026060501`）；用户本机金库存入 `.astra_local/vault/<wbi_id>/` |
+| Pico Stage1/Stage2 | `tools/flash/hardware/stage1.bin` / `stage2-flash.bin` | 7,636 / 10,228 | `8573b5d1` / `902ed105` | 仅作底层硬件救砖兜底（常规安装无需 Pico） |
 
 ### 3. 端到端架构图
 
 ```mermaid
 flowchart LR
-    subgraph DEV["阶段 A · 纯内存态零刷机调试"]
-        A1["ramlive_launch.py\nJiritsu USB 上传 /log/astra_g5"] --> A2["appFwBoot_ramlive.so\n16MB 专属栈 · 64 模块 · 零 /setting 写盘"]
-        A2 --> A3["真机验证：拍照 / 录像 / 回放 / LUT / 无线"]
+    subgraph BYOF["Step 1 · 纯 Python BYOF 导入（免 Zig）"]
+        U1["用户自备 ZV-1M2 解包目录\n5 原始库 + 232 UI 资源"] --> U2["astra_usb.py import-gen5\nSONAME + GNU Hash 符号隔离\n合成 cn_wIcon.ttf + CC0 快门音"]
     end
 
-    subgraph BUILD["阶段 C · H8 离线洁净构建"]
-        B1["build_v4_shim_image.py\nV01..V08 全盘校验"] --> B2["viewUnified4_orig.so ino=46771\n3,287,604 B 零拷贝过户"]
-        B2 --> B3["viewUnified4_astra.so ino=46892\n20,040 B 符号级分流垫片"]
-        B3 --> B4["nflasha15_v4shim.bin\n5 × 256 KiB 分片 = 1.25 MiB"]
+    subgraph VAULT["Step 2-3 · O_DIRECT 金库与动态 Bundle 合成"]
+        V1["astra_odirect_dump\n绕过 WBI1 页缓存导出原厂四分区"] --> V2[".astra_local/vault/<wbi_id>/\n5 重跨 SKU 门禁 + 只读防覆盖锁"]
+        V2 --> V3["纯 Python 4KB 禁区隔离分配\n动态合成专属 12 页 AV4B0001 Bundle"]
     end
 
-    subgraph FLASH["阶段 C · Gate G0→G6 安全刷入"]
-        C1["Pico 开漏注入 stage1.bin\nFastboot 18D1:4EE0"] --> C2["ToolkitFastbootClient\nstage2-flash + Darwin 0x16 保活"]
-        C2 --> C3["flash_robust.py --diff-from\n仅写 nflasha15 5 分片 · 0x2C000 永不触碰"]
-        C3 --> C4["整盘 300 MiB SHA-256\nf27687e2... 回读校验"]
+    subgraph USBTX["Step 3-4 · 纯 USB 6 级防撕裂固化 / 对称还原"]
+        T1["astra_usb_v4_tx (O_DIRECT)\n正序 10→20→25→30→40→50 固化\n逆序 10→20→30→35→40→50 还原"] --> T2["整盘 300 MiB O_DIRECT SHA-256\n逐字节核验 & mumindrv_suspend 落盘"]
     end
 
     subgraph ROUTE["真机按键分流（开机首次按视图键）"]
         R0["libObj.so +0x8a032e\ndlopen /usr/lib/viewUnified4.so"] --> R1{"命中视图 idx"}
         R1 -->|"idx=28 ViewFnMenuToInstance"| R2["Fn 直通 viewUnified4_orig.so\n原生四代快捷菜单"]
         R1 -->|"MENU + C1"| R3["六重 Fail-Closed 门禁拦截\n/tmp_network/s4 本轮锁四代"]
-        R1 -->|"idx=51 ViewPictureProfileToInstance（单按 C1）"| R4["astra_ramlive_trigger()\n约 1–2 s 切入五代 ASTRA"]
+        R1 -->|"idx=63 阶段曝光中自拍定时（单按 C1）"| R4["astra_ramlive_trigger()\n约 1–2 s 直达五代 ASTRA"]
     end
 
-    A3 -.-> B1
-    B4 -.-> C3
-    C4 -.-> R0
+    U2 -.-> T1
+    V3 -.-> T1
+    T2 -.-> R0
 ```
 
 ---
 
 ## 全生态真机功能矩阵
 
-> [!NOTE]
-> **即将上新 / 修复中：免 Pico 纯 USB 首次刷入固化（H9）** —— 不依赖 RP2040 Pico BootROM 注入器，仅通过纯 USB 完成首次 H8 固化与无损还原。离线套件与底层盲点审计已完成，仍处于研究修复阶段；稳定发布前首次固化请继续使用 Pico 硬件兜底。
+> [!TIP]
+> **免 Pico / 免 Zig 纯 USB 首次刷入与对称还原已正式上线（`astra_usb.py`）** —— 仅需一根普通 USB-C 数据线与标准 Python 环境即可完成本机 `O_DIRECT` 防脑裂备份、专属事务包动态合成、6 级防撕裂固化、日常免重刷热更新与一键对称无损还原（默认 `c1_v4_idx=63` 单按 `C1` 秒进五代，并合入 H11/H12/H13 触控跟手与回放放大零断触优化）。
 
 ### 跨代拍摄核心
 
@@ -265,21 +264,114 @@ uv run --with pyusb --with libusb-package python tools/flash/flash_robust.py `
 
 ---
 
-## 标准化复现路径（快速开始）
+## 免 Pico / 免 Zig 纯 USB 四步快速开始（推荐）
 
-### 前置准备
+无需 RP2040 Pico 硬件注入器，也无需安装 `ziglang` 交叉编译器：仓库已在 `prebuilt/armv7/` 附带 8 件零专有字节开源预编译 ARMv7 载荷与 3 组 78 款 `.zplook` 胶片滤镜包，仅需一根普通 USB-C 数据线即可通过统一入口 `astra_usb.py` 完成全自动防脑裂备份、动态事务包合成、首次固化、日常热更新与对称还原。
+
+### 用 AI Agent 自动引导刷机（一键复制防踩坑提示词）
+
+仓库根目录已内置面向 **Claude Code / Cursor / Codex / Windsurf / Gemini CLI / Copilot** 的 [`AGENTS.md`](AGENTS.md)、[`CLAUDE.md`](CLAUDE.md) 与 [`zve10-astra-pure-usb`](.agents/skills/zve10-astra-pure-usb/SKILL.md) 专职防踩坑规范。克隆本仓库后，在仓库目录打开任意支持执行终端的 AI Agent，直接粘贴下面这段话即可全程自动排障引导：
+
+```text
+请先完整阅读本仓库根目录的 AGENTS.md，并严格按其中的「纯 USB 四步安全刷机 SOP」和「7 条防变砖红线」带我给 Sony ZV-E10 (FW 2.03) 刷入（或更新/还原）五代 ASTRA 系统。
+
+执行要求：
+1. 全程只允许使用顶层统一入口 `astra_usb.py`，严禁运行任何已硬锁的旧脚本或 `mount -o remount,rw /usr`。
+2. 每一步涉及连接相机或写入前，先用简短清晰的话告诉我相机端该怎么操作（尤其是开机后不要按 Fn/C1、Windows 下 Zadig 需要绑定 054C:0D95 和 054C:0336 两个 WinUSB 驱动、刷完必须先拨 OFF 等 3 秒再拔线），等我确认后再执行命令。
+3. `astra_usb.py backup / install / restore` 需要整盘 O_DIRECT 读写校验（耗时约 4~8 分钟），执行时必须将命令超时设为 15 分钟（900 秒）以上或后台等待完成，严禁中途超时强杀，且同一时刻只允许运行 1 个访问相机 USB 的进程。
+
+现在请先帮我运行 `astra_usb.py doctor --offline` 检查本机环境，然后询问我自备的 ZV-1M2 官方固件解包目录路径。
+```
+
+### 前置检查清单
+
+| 项目 | 要求与说明 |
+| :--- | :--- |
+| **相机固件版本** | 必须为 Sony ZV-E10 官方 **`FW 2.03`**（机身 `/version.txt` 为 `30110_06.2026060501`），电池电量 **≥ 50%** |
+| **相机 USB 设置** | 在原厂四代菜单将 **`MENU -> 设置 -> USB 连接`** 设为 **「大容量存储」（Mass Storage）**，`USB LUN 设定` 设为「多个」或默认；开机插线前**切勿按 `Fn` 或 `C1`**（保持 `MAPS_V4_HITS=0`） |
+| **ZV-1M2 五代官方固件解包目录** | 从合法持有的 Sony ZV-1M2 官方固件解包（包含 `lib/` 与 `share/app/` 232 项资源，解包方法见 [docs/firmware-extraction.md](docs/firmware-extraction.md)） |
+| **宿主机环境** | Python 3.10+（推荐使用 [`uv`](https://docs.astral.sh/uv/)：`uv sync` 自动安装 `pyelftools`、`pyusb`、`libusb-package`、`pycryptodome`、`fonttools`），以及普通 USB-C 数据线（直插主板后置 USB 口，避开扩展坞） |
+
+### Windows Zadig 双 PID 驱动配置指引（首次必做）
+
+ZV-E10 纯 USB 维护通道采用「大容量存储握手 → 重枚举进入服务模式」两阶段协议，涉及 **两个不同的 USB PID**，Windows 下首次使用需用 [Zadig](https://zadig.akeo.ie/) 分别为两者绑定 **`WinUSB`** 驱动：
+
+| 阶段 | USB VID:PID | 设备形态 | Zadig 目标驱动 | 出现时机 |
+| :---: | :---: | :--- | :---: | :--- |
+| **阶段 1** | **`054C:0D95`** | 大容量存储模式（MSC） | **`WinUSB`** | 相机设「大容量存储」开机插线后立即出现 |
+| **阶段 2** | **`054C:0336`** | Senser / Jiritsu 服务模式 | **`WinUSB`** | 运行 `astra_usb.py doctor` 完成阶段 1 认证后相机自动重枚举出现 |
+
+1. 相机开机停在四代取景界面（勿按 `Fn`/`C1`），连接电脑 USB；打开 **Zadig** → 顶部菜单 `Options` → 勾选 **`List All Devices`**。
+2. **绑定 `054C:0D95`**：在下拉框选中 USB ID 为 **`054C 0D95`** 的设备（通常显示为 `ZV-E10` 或 `USB Mass Storage`），右侧目标驱动选择 **`WinUSB`**，点击 `Replace Driver`。
+3. **触发并绑定 `054C:0336`**：在终端运行一次 `uv run python astra_usb.py doctor`；脚本完成阶段 1 认证后相机会自动重枚举为 **`054C 0336`**（此时若尚未装驱动，终端会提示为 `054C:0336` 安装 WinUSB）。回到 Zadig 下拉框选中新出现的 **`054C 0336`** 设备，同样安装 **`WinUSB`** 驱动。
+4. 再次运行 `uv run python astra_usb.py doctor` 验证双阶段自动握手全绿即可（日常拍完照需要电脑读卡时，可直接用读卡器，或在设备管理器将 `054C:0D95` 更新回「USB 大容量存储设备」）。
+
+### 纯 USB 四步标准闭环
+
+#### Step 1：纯 Python 导入五代运行环境（BYOF，离线执行一次）
+
+```powershell
+uv run python astra_usb.py import-gen5 --from <你的_ZV1M2_解包根目录>
+```
+
+- 纯 Python 自动校验五代原始 5 库与 232 项 `share/app` 资源哈希（`manifests/gen5_byof_lock.json`），执行 SONAME 改写、GNU Hash 等长符号隔离与 `libappFwBoot_g5.so` 派生，并在本地将宿主机开源/系统中文字体与 Sony PUA 图标字形合并为 `cn_wIcon.ttf`（可选 `--font <本地_upm2048_字库.ttf>`），同时合成 CC0 快门音兜底 WAV。
+- 输出 `PASS | GEN5_BYOF_IMPORT_OK` 后所有转换产物暂存于本地 `.astra_local/gen5_staged/`（Git 自动忽略）。
+
+#### Step 2：运行 `doctor` 执行本地与真机只读体检
+
+```powershell
+# 连接相机开机（四代界面，未按 Fn/C1）后执行：
+uv run python astra_usb.py doctor
+
+# 若暂未连机，可先执行纯离线完整性自检：
+uv run python astra_usb.py doctor --offline
+```
+
+- 自动核验 `prebuilt/armv7/` 8 件预编译载荷 SHA-256、78 款胶片滤镜包、BYOF 就绪态、USB 双 PID 握手、相机固件版本 `30110_06.2026060501` 以及 `MAPS_V4_HITS=0`。
+
+#### Step 3：一键 `O_DIRECT` 原厂金库锁定 + 动态合成 Bundle + 6 级防撕裂固化
+
+```powershell
+uv run python astra_usb.py install --confirm
+```
+
+- **自动防脑裂金库备份**：首次连接该机身时，自动上传 `astra_odirect_dump` 绕过 `WBI1` 页缓存遮蔽，以 `O_DIRECT` 完整导出原厂 `nflasha15`、`nflasha5`、`nflasha7`、`nflasha2` 四分区并通过 30 组 `ext2` 位图校验，加只读锁封存至 `.astra_local/vault/<wbi_id>/factory/.vault_locked`（若机身已被改写，`G-PURE` 门禁会自动拒止污染金库）。
+- **动态合成与 6 级事务写入**：基于该机自身原厂镜像动态合成 12 页 `AV4B0001` 事务包，同步推送 `/log/astra_g5` 五代环境与 `/log/astra_backup/factory/viewUnified4.so` 原厂兜底，随后在 `/usr ro` 只读挂载态按正序 6 级 `O_DIRECT` 写入并完成 300 MiB 整盘物理 NAND SHA-256 终审（全程约 5~8 分钟）。
+- **刷后退场与单按 `C1` 直达设置（务必按顺序操作）**：
+  1. 终端打印 `PASS | ASTRA_USB_SOLIDIFIED` 后，**先将相机电源开关拨至 `OFF`**，等待底盘指示灯熄灭约 3 秒完成 FTL 干净挂起；
+  2. **拔掉电脑 USB 数据线**，重新拨 `ON` 开机；
+  3. *（仅首次设置一次）* 进入原厂四代 `MENU -> 拍摄设置2 -> ［自定义键］（静止影像）`，将 **［自定义按钮 1］（`C1`）** 设为 **［阶段曝光中自拍定时］**（对应默认 `--c1-idx 63`；动态影像［自定义键］设为［跟随自定义］），拨 `OFF -> ON` 保存一次；
+  4. 此后在取景界面**单按一次 `C1`** 即可 1~2 秒直达五代 ASTRA 系统，按物理 **`Fn`** 仍秒开原厂四代快捷菜单！
+- **日常零 `/usr` 热更新**：后续升级 `appFwBoot_ramlive.so` 或免重刷切换触发键（如 `--c1-idx 18`［变焦范围］、`--c1-idx 27`［闪光补偿］），只需运行 `uv run python astra_usb.py update-ramlive --c1-idx 63`（零触碰 `/dev/nflasha15`）。
+
+#### Step 4：随时一键 6 级逆序对称还原 100% 原厂 `/usr`
+
+```powershell
+# 仅将 /dev/nflasha15 (300 MiB) 逐字节还原回本机原厂金库 SHA-256：
+uv run python astra_usb.py restore --confirm
+
+# 还原 /usr 的同时一并清理 /log/astra_g5 与 /log/astra_backup 外置目录：
+uv run python astra_usb.py restore --confirm --purge-g5
+```
+
+- 按逆序 `10(V4IN)→20(LDIR)→30(BMAP)→35(OINO)→40(DATA)→50(SBGD)` 写回本机金库原厂块，并经整盘 300 MiB `O_DIRECT` SHA-256 校验与机身原厂哈希一致后输出 `PASS | ASTRA_USB_FACTORY_RESTORED`。
+
+---
+
+## 开发者源码重编、QEMU 仿真与 Pico Fastboot 路径（进阶）
+
+### 开发者环境前置准备
 
 | 输入 / 工具 | 来源 / 说明 | 本地放置 |
 | :--- | :--- | :--- |
 | **ZV-E10 FW 2.03 固件包** | [Sony 官方下载页](https://www.sony.com/electronics/support/e-mount-body-zv-e-series/zv-e10/downloads) | 任意本地目录（如 `Update_ZVE10V203.dmg`） |
-| **本机原厂 `nflasha15.bin` / `nflasha5.bin`** | 从自己合法持有的 ZV-E10 读出（见 [docs/firmware-extraction.md](docs/firmware-extraction.md)） | `firmware/backup/`（Git 已忽略） |
+| **本机原厂 `nflasha15.bin` / `nflasha5.bin`** | 由 `astra_usb.py backup` 导出或从本机读出（见 [docs/firmware-extraction.md](docs/firmware-extraction.md)） | `firmware/backup/`（Git 已忽略） |
 | **ZV-1M2（Gen 5 ASTRA）解包目录** | 从合法持有的 ZV-1M2 官方固件解包，含 `lib/` 与 `share/app/` | 任意本地目录，如 `D:\fw\zv1m2_unpacked` |
-| **Python 3.10+ / `uv`** | [`uv`](https://docs.astral.sh/uv/) 按 `pyproject.toml` 自动拉取 `pyelftools`、`capstone`、`pyusb`、`libusb-package`、`pyserial`、`pycryptodome`、`ziglang` 等 | 宿主机 |
+| **Python 3.10+ / `uv` + `ziglang`** | 仅在修改 `src/*.c/*.h/*.S` 需要从源码重编 ARMv7 载荷时拉取 `ziglang` 与 `capstone` | 宿主机 |
 | **WSL2（可选）** | 阶段 B QEMU `prepare_astra_qemu.sh` 打包 `astra.cpio` 与运行 QEMU 需要 | 宿主机 |
-| **RP2040 Pico + USB-C 24pin 小板 + 电阻** | 首次真机固化与救砖硬件兜底（接线见上节） | 硬件 |
-| **Zadig** | Windows 下为 `18D1:4EE0` 绑定 `libusbK` / `WinUSB` | 宿主机 |
+| **RP2040 Pico + USB-C 24pin 小板 + 电阻** | 仅用于 `/usr` 无法挂载时的底层 Fastboot（`18D1:4EE0`）硬件救砖兜底 | 硬件 |
 
-> 本地非专有载荷说明：`tools/flash/camtool/payload/libJit_exec.so`、`payload/luts/*.zplook`、`payload/sounds/*.wav` 是阶段 A 自检与真机验证所需资产。`.gitignore` 忽略 `*.so` / `*.bin`，全新克隆后需本地重建：`libJit_exec.so` 由 `tools/flash/camtool/build_exec_payload.py` 封装（先将 `payload/jit_exec_v11.s` 汇编为 `payload/jit_exec_v11.bin`）；默认快门音 WAV 可用 `uv run python tools/build/gen_default_sounds.py` 重建；3 包 `.zplook` 位于 `payload/luts/`（由 `tools/build/gen_sd_lut_packs.py` 从本地 ZVE10-Plugin 源码树生成并校验）。
+> 预编译开源载荷说明：全新克隆仓库已在 `prebuilt/armv7/` 追踪全部 8 件零专有字节 ARMv7 载荷（详见 [prebuilt/README.md](prebuilt/README.md)），并在 `tools/flash/camtool/payload/luts/` 追踪 3 包 `.zplook` 滤镜，开箱即可运行 `astra_usb.py` 与 `verify_oss_usb_suite.py`（`OSS01..OSS06`）。开发者修改 `src/` 后执行 `build_ramlive.py` 等构建脚本即可原地重编并核验。
 
 ### Stage 0：准备固件输入
 
@@ -375,7 +467,7 @@ EXPECTED = {
     "firmware/backup/nflasha15.bin": (314572800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
     "build_out/nflasha15_v4shim.bin": (314572800, "f27687e2eb8354f0d9b845d01a814ad9a41030d6de9ac0db03868f04dcccc83f"),
     "build_out/viewUnified4_astra.so": (20040, "3a0da95cd00803c2ac215759720c698d5759eb8df12dfede0e1f883d2dd0888d"),
-    "build_out/appFwBoot_ramlive.so": (446272, "b897e9951d240263265568c50b1dab6280644a4e2ce310a3aebae5137ee6ce4b"),
+    "prebuilt/armv7/appFwBoot_ramlive.so": (450624, "b5d1413877d1e934a8f7af48aef835faed48133db273888caa1a94fb4c60a907"),
     "tools/flash/hardware/stage1.bin": (7636, "8573b5d1a1e18b0b71269d3f163f9fec56ecbbd9544693a5b73687968bab9f19"),
 }
 for rel, (exp_sz, exp_sha) in EXPECTED.items():
@@ -559,9 +651,13 @@ finally:
 ## 文档与 AI Skills 索引
 
 - **展示页与核心文档**：
-  - [docs/index.html](docs/index.html) —— 开源展示页（中文 / English 切换、交互式按键分流模拟器、5 分片物理映射与 Gate 步进器）
-  - [AGENT_FLASH_INDEX.md](AGENT_FLASH_INDEX.md) —— H8 自动刷入执行索引（Gate G0→G6、红线、免电脑逃生，**现行权威**）
-  - [RE_LEDGER.md](RE_LEDGER.md) —— 逆向实证账本（已证实事实、H8 已刷入状态、H9 研究假设、死路清单）
+  - [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) —— **AI Agent 纯 USB 安全刷机防踩坑规范与用户一键复制提示词（首选必读）**
+  - [docs/index.html](docs/index.html) —— 开源展示页（中文 / English 切换、AI Agent 一键复制提示词、交互式按键分流模拟器、5 分片物理映射与 Gate 步进器）
+  - [prebuilt/README.md](prebuilt/README.md) —— `prebuilt/armv7/` 8 件零专有字节开源预编译载荷说明与可复现构建命令
+  - [AGENT_USB_SOLIDIFY_INDEX.md](AGENT_USB_SOLIDIFY_INDEX.md) —— 免 Pico 纯 USB `O_DIRECT` 6 级防撕裂固化与对称还原执行索引（**现行纯 USB 权威**）
+  - [AGENT_UX_FIX_INDEX.md](AGENT_UX_FIX_INDEX.md) —— H10..H13 体验修复（`c1_v4_idx=63` 单按直达、触控零死区、回放零断触）免重刷部署与日志终审索引
+  - [AGENT_FLASH_INDEX.md](AGENT_FLASH_INDEX.md) —— Pico Fastboot 硬件兜底刷入与底层救砖索引（Gate G0→G6）
+  - [RE_LEDGER.md](RE_LEDGER.md) —— 逆向实证账本（已证实事实、H9/H_OSS 纯 USB 闭环、H10..H13 状态、死路清单）
   - [docs/architecture.md](docs/architecture.md) —— 4 张系统架构图与核心组件映射
   - [docs/methodology.md](docs/methodology.md) —— 跨代移植四大工程公理与逆向方法论
   - [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md) —— R37–R79 新菜单修复与 WBI1 固化破案完整复盘
@@ -577,6 +673,7 @@ finally:
   - [tools/flash/toolkit_fastboot/docs/hardware.md](tools/flash/toolkit_fastboot/docs/hardware.md) —— 硬件接线与 LED 状态
   - [tools/flash/toolkit_fastboot/docs/long-session.md](tools/flash/toolkit_fastboot/docs/long-session.md) —— Darwin `0x16` 长会话保活
 - **内置 AI Agent Skills（`.agents/skills/`）**：
+  - [`zve10-astra-pure-usb`](.agents/skills/zve10-astra-pure-usb/SKILL.md) —— **免 Pico / 免 Zig 纯 USB 一键备份、固化、热更新与无损还原专职 Skill（刷机首选）**
   - [`zve10-astra-overview`](.agents/skills/zve10-astra-overview/SKILL.md) —— 项目总览与任务路由
   - [`zve10-astra-qemu`](.agents/skills/zve10-astra-qemu/SKILL.md) —— QEMU 仿真构建、软光栅与 Web 触控调试
   - [`zve10-astra-porting`](.agents/skills/zve10-astra-porting/SKILL.md) —— 真机 USB 沙盒、镜像构建、差量刷写与救砖

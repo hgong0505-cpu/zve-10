@@ -20,6 +20,7 @@ static volatile uint64_t g_rl_r75_active_snd_ms = 0ULL;
 static volatile uint32_t g_rl_r75_spk_audible   = 0u;
 static volatile uint32_t g_rl_r75_play_log_cnt  = 0u;
 static uint64_t          g_rl_r75_press_ms[16];
+static uint8_t           g_rl_r75_touch_zone[16];
 
 static inline void rl_r75_note_native_snd(uint32_t adf_id)
 {
@@ -85,20 +86,31 @@ static inline void rl_r75_prep_ws_touch(void *ws, uint8_t id, uint32_t scr, int 
 {
     uintptr_t wp = (uintptr_t)ws;
     if (wp < 0x10000u || wp >= 0xc0000000u || (wp & 3u) != 0u) return;
-    if (!is_down && id < 4u) {
-        /* WidgetSystem 仅 4 个 20B 指针槽: +0x4dc/+0x4de 为 int16_t last_x/y，严禁覆写 +0x4e0 按键掩码 */
-        volatile int16_t *slot_xy = (volatile int16_t *)((uintptr_t)ws + (uintptr_t)id * 0x14u + 0x4dcu);
-        slot_xy[0] = (int16_t)0x7fff;
-        slot_xy[1] = (int16_t)0x7fff;
+    uint8_t zone = (id < 16u) ? g_rl_r75_touch_zone[id] : 0u;
+    if (!is_down) {
+        if (id < 4u) {
+            /* WidgetSystem 仅 4 个 20B 指针槽: +0x4dc/+0x4de 为 int16_t last_x/y，严禁覆写 +0x4e0 按键掩码 */
+            volatile int16_t *slot_xy = (volatile int16_t *)((uintptr_t)ws + (uintptr_t)id * 0x14u + 0x4dcu);
+            slot_xy[0] = (int16_t)0x7fff;
+            slot_xy[1] = (int16_t)0x7fff;
+        }
+        int16_t tx = (int16_t)g_rl_r17_last_mx, ty = (int16_t)g_rl_r17_last_my;
+        if (scr == 0x27fu || scr == 0x280u || scr == 0x281u) zone = 0u;      /* 菜单屏：高稳态防剥离 */
+        else if (scr == 0x70u || scr == 0x71u)              zone = 1u;      /* 回放放大屏：零延迟平移 */
+        else if (tx < 68 || tx > 556 || ty < 50 || ty > 424) zone = 2u;     /* 取景边缘状态/功能按钮栏 */
+        else                                                zone = 3u;      /* 取景中央自由对焦点/滑动区 */
+        if (id < 16u) g_rl_r75_touch_zone[id] = zone;
     }
     uint16_t *ga = (uint16_t *)((uintptr_t)ws + 0x20u);
     if (ga[0] >= 200u && ga[0] <= 3000u && ga[5] >= 2u && ga[5] <= 64u) {
         int need_dbl = (scr == 0x25u || scr == 0x70u || scr == 0x71u || scr == 0x1b3u || scr == 0x1b5u);
-        uint16_t tap_wait = need_dbl ? 240u : 35u;
+        uint16_t tap_wait = need_dbl ? 220u : ((zone == 3u) ? 15u : ((zone == 2u) ? 25u : 35u));
+        uint16_t slop_px  = (zone == 1u || zone == 3u) ? 6u : ((zone == 2u) ? 18u : 24u);
+        uint16_t flick_v  = (zone == 1u || zone == 3u) ? 220u : 280u;
         if (ga[0] != 800u)     ga[0] = 800u;
         if (ga[1] != tap_wait) ga[1] = tap_wait;
-        if (ga[5] != 24u)      ga[5] = 24u;
-        if (ga[6] != 280u)     ga[6] = 280u;
+        if (ga[5] != slop_px)  ga[5] = slop_px;
+        if (ga[6] != flick_v)  ga[6] = flick_v;
     }
 }
 
@@ -106,10 +118,12 @@ static inline int rl_r75_should_suppress_move(uint8_t id, int d2, int is_menu)
 {
     if (id >= 16u) return 0;
     uint64_t dt = g5_msec_now() - g_rl_r75_press_ms[id];
-    if (dt < 140ULL) {
-        return (d2 <= 1024) ? 1 : 0; /* <140ms 快速点按：32px 稳态保护，彻底阻断抬手拇指剥离抢捕获 */
+    if (is_menu || g_rl_r75_touch_zone[id] == 0u) {
+        return (d2 <= ((dt < 140ULL) ? 1024 : 576)) ? 1 : 0;
     }
-    return (d2 <= (is_menu ? 576 : 484)) ? 1 : 0;
+    if (g_rl_r75_touch_zone[id] == 1u) return (d2 <= 16) ? 1 : 0;
+    if (g_rl_r75_touch_zone[id] == 3u) return (d2 <= ((dt < 65ULL) ? 49 : 16)) ? 1 : 0;
+    return (d2 <= ((dt < 120ULL) ? 324 : 196)) ? 1 : 0;
 }
 
 static int rl_r75_patch_bytes(uintptr_t va, const uint8_t *exp_b, const uint8_t *new_b, size_t n, const char *tag)
