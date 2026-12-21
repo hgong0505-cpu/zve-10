@@ -1,4 +1,4 @@
-# ZV-E10 ASTRA H10..H13 体验修复：Agent 自动部署与验收索引 (`AGENT_UX_FIX_INDEX.md`)
+# zve10菜单插件 H10..H13 体验修复：Agent 自动部署与验收索引 (`AGENT_UX_FIX_INDEX.md`)
 
 > **适用机型与固件**：Sony ZV-E10 · 系统固件 `v2.03` (`30110_06.2026060501`) · `/usr/lib/viewUnified4.so` 已完成纯 USB 块级固化 (`3a0da95cd00803c2...`)
 > **普通用户热更新快捷入口**：日常更新 `appFwBoot_ramlive.so` 或切换 `--c1-idx` 请直接按 [`AGENTS.md`](AGENTS.md) 运行 `uv run python astra_usb.py update-ramlive --c1-idx 63`；本文件用于开发者拉取遥测日志与 `7/7 + H13` 量化审计。

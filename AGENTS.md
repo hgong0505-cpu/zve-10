@@ -1,4 +1,4 @@
-# ZV-E10 ASTRA — AI Agent 纯 USB 安全刷机与防踩坑执行规范 (`AGENTS.md`)
+# zve10菜单插件 — AI Agent 纯 USB 安全刷机与防踩坑执行规范 (`AGENTS.md`)
 
 > 本文件面向所有接入本仓库的 AI Coding Agent（Claude Code、Codex、Cursor、Windsurf、GitHub Copilot、Gemini CLI / Antigravity、Trae、OpenCode 等），同时在首节提供**普通用户可直接复制给 Agent 的一键引导提示词**。
 >

@@ -1,4 +1,4 @@
-# ZV-E10 ASTRA Port
+# zve10菜单插件
 
 [English](README.en.md) | [简体中文](README.md) | [繁體中文](README.zh-TW.md) | **日本語**
 
@@ -8,7 +8,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Audience-Developers%20Only-critical" height="20" alt="Audience: Developers Only">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" height="20" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" height="20" alt="License: GPLv3"></a>
   <a href="https://github.com/hgong0505-cpu/zve-10/stargazers"><img src="https://img.shields.io/github/stars/hgong0505-cpu/zve-10?style=flat" height="20" alt="GitHub Stars"></a>
   <a href="https://github.com/hgong0505-cpu/zve-10/issues"><img src="https://img.shields.io/github/issues/hgong0505-cpu/zve-10" height="20" alt="GitHub Issues"></a>
   <a href="docs/index.html"><img src="https://img.shields.io/badge/Showcase-GitHub%20Pages-181717?logo=githubpages&logoColor=white" height="20" alt="Showcase Page"></a>
@@ -42,7 +42,7 @@
 ## 主な機能
 
 > [!TIP]
-> **正式公開済み：Pico 不要・Zig 不要の純 USB 4 ステップ導入＆対称無損失復元（`astra_usb.py`）** —— RP2040 Pico インジェクタや `ziglang` コンパイラなしで（`prebuilt/armv7/` に独自バイトゼロの MIT ビルド済み ARMv7 バイナリ 8 種と 78 種 `.zplook` フィルムルックを同梱）、`O_DIRECT` 工場出荷バックアップ、専用 Bundle 動的合成、6 段階耐断電固化（既定 `--c1-idx 63` ブラケット時セルフタイマーで `C1` 単押し起動、H11–H13 タッチ／再生最適化済み）、および 100% 純正復元が可能です。AI エージェント（Claude Code / Cursor / Codex 等）で安全に導入するためのプロンプトは **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** を参照してください（詳細は [簡体字 README](README.md)）。
+> **正式公開済み：Pico 不要・Zig 不要の純 USB 4 ステップ導入＆対称無損失復元（`astra_usb.py`）** —— RP2040 Pico インジェクタや `ziglang` コンパイラなしで（`prebuilt/armv7/` に独自バイトゼロの GPL-3.0 オープンソース事前ビルド ARMv7 バイナリ 8 種と 78 種 `.zplook` フィルムルック（`nolan2628/ZVE10-Plugin` 由来）を同梱）、`O_DIRECT` 工場出荷バックアップ、専用 Bundle 動的合成、6 段階耐断電固化（既定 `--c1-idx 63` ブラケット時セルフタイマーで `C1` 単押し起動、H11–H13 タッチ／再生最適化済み）、および 100% 純正復元が可能です。AI エージェント（Claude Code / Cursor / Codex 等）で安全に導入するためのプロンプトは **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** を参照してください（詳細は [簡体字 README](README.md)）。
 
 - **世代間ランタイムシム（`src/appFwBoot_g4host.c`）**：
   - `appFw.so` の 2,730 個の `.init_array` コンストラクタ（単一フレーム最大 3.28 MB）によるデフォルトスタック溢れと 32-bit VMA 枯渇を防ぐため、**専用の 16 MB スレッドスタック**でロードを実行。
@@ -180,9 +180,10 @@ uv run python tools/flash/flash_robust.py `
 
 本プロジェクトは以下のオープンソース研究・エンジニアリング成果の上に成り立っています。各アップストリームの作者およびコミュニティに感謝いたします：
 
-- [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public) —— アップストリームの基盤アーキテクチャと初期の世代間移植エンジニアリング（`camtool` のアップストリームを含む）。
-- [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) —— ソニーミラーレス Fastboot プロトコル、`stage1.bin` / `stage2-flash.bin` 1 MiB Sparse 書き込み、Darwin `0x16` ハードウェアキープアライブ。
-- [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods) —— ISO AUTO 最小シャッタースピード（`r74_minss`）移植元。
+- [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public)（GPL-3.0）—— アップストリームの基盤アーキテクチャと初期の世代間移植エンジニアリング（`camtool` のアップストリームを含む；[CITATION.cff](CITATION.cff) 参照）。
+- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）—— 3 グループ 78 種の `ZPLOOK01` フィルムルックパック（`01_default_56.zplook` を含む）、LIRO ハードウェア 3D LUT／カラーマトリックスフックおよび SHM プロトコル（`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h`）、33 サイト動画オーバーサンプリングテーブル（`r72_hires_tbl.h` / `r38_og.h`）、背面液晶リアルタイムキャリブレーション改善（`r40_cal.h`）のアップストリーム実装元。
+- [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)（MIT）—— ソニーミラーレス Fastboot プロトコル、`stage1.bin` / `stage2-flash.bin` 1 MiB Sparse 書き込み、Darwin `0x16` ハードウェアキープアライブ。
+- [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods)（GPL-3.0）—— ISO AUTO 最小シャッタースピード（`r74_minss`）移植元。
 - [chocotan/zve10-qemu](https://github.com/chocotan/zve10-qemu) —— QEMU `-M zve10` マシンモデルと ZV-E10 エミュレーション環境。
 - [DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE) —— Sony Gen4/Gen5 リバースエンジニアリング研究とファームウェア展開支援。
 - [erlla/sony-a7m4-custom-firmware](https://github.com/erlla/sony-a7m4-custom-firmware) —— カスタムファームウェア、書き込み手順、カスタム LUT 学習ソリューション。
@@ -194,4 +195,4 @@ uv run python tools/flash/flash_robust.py `
 
 ## License
 
-コード、スクリプトおよび独自ドキュメントは [MIT License](LICENSE) の下で公開されています。サードパーティ帰属表示は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) をご覧ください。
+本リポジトリ全体（コード、スクリプト、`prebuilt/armv7/` 事前ビルドバイナリ、`.zplook` フィルターアセット、ドキュメント）は **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** の下で公開されています。派生物の配布にあたっては元の著作権・出典表示（[CITATION.cff](CITATION.cff) および [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照）を保持し、同一の GPL-3.0 ライセンスで公開する必要があります。同梱のパーミッシブ系サードパーティコンポーネント（MIT の `Sony-PMCA-RE`、`zv-e10-toolkit` 等）はそれぞれのライセンス表示を保持します。

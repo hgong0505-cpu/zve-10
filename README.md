@@ -1,4 +1,4 @@
-# ZV-E10 ASTRA Port
+# zve10菜单插件
 
 [English](README.en.md) | **简体中文** | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [开源展示页](docs/index.html)
 
@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Target-Sony%20ZV--E10%20FW%202.03-2ea44f" height="20" alt="Target: Sony ZV-E10 FW 2.03">
   <img src="https://img.shields.io/badge/Install-Pure%20USB%20(Pico--Free%20%2F%20Zig--Free)-007ec6" height="20" alt="Install: Pure USB (Pico-Free / Zig-Free)">
   <img src="https://img.shields.io/badge/Architecture-RAM--Live%20%2B%20O__DIRECT%206--Rank%20Solidify-ff5a00" height="20" alt="Architecture: RAM-Live + O_DIRECT 6-Rank Solidify">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" height="20" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" height="20" alt="License: GPLv3"></a>
   <a href="docs/index.html"><img src="https://img.shields.io/badge/Showcase-GitHub%20Pages-181717?logo=githubpages&logoColor=white" height="20" alt="Showcase Page"></a>
 </p>
 
@@ -18,7 +18,7 @@
 
 > [!WARNING]
 > **版权、免责与硬件绝对红线（必读）**
-> 1. **零专有固件分发（BYOF）**：本仓库（含 `prebuilt/armv7/` 8 件纯自研 MIT 预编译载荷）**不包含任何一字节** Sony 专有固件、分区切片、共享库或专有字库。`firmware/`、`build_out/` 与 `.astra_local/` 已由 `.gitignore` 严格拦截；使用者须自备合法持有的 ZV-1M2 官方固件解包文件并通过 `astra_usb.py import-gen5` 在本地纯 Python 转换导入。
+> 1. **零专有固件分发（BYOF）**：本仓库（含 `prebuilt/armv7/` 8 件零专有字节 GPL-3.0 开源预编译载荷，其中包含上游 GPL-3.0 衍生代码，详见 [prebuilt/README.md](prebuilt/README.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）**不包含任何一字节** Sony 专有固件、分区切片、共享库或专有字库。`firmware/`、`build_out/` 与 `.astra_local/` 已由 `.gitignore` 严格拦截；使用者须自备合法持有的 ZV-1M2 官方固件解包文件并通过 `astra_usb.py import-gen5` 在本地纯 Python 转换导入。
 > 2. **硬件绝对红线**：仅允许通过 `astra_usb.py`（或救砖时的 `flash_robust.py`）写入 `/dev/nflasha15`（`/usr`，起始 LBA `0x16C000`）经 4KB 禁区隔离的 12 个差分页；**严禁触碰** `nflasha5`（`0x2C000` `WBI1` 暖启动快照）、`nflasha2`（`/setting` 出厂标定）、`nflasha3`（`/system` 内核）、`nflasha7`（`/` 根文件系统）。
 > 3. **历史高危脚本已永久硬锁禁用**：仓库内旧版在线挂载写 `/usr` 与非 `O_DIRECT` 缓冲读写入口——包括 `solidify_deploy.py`、`emergency_restore_usr.py`、`usb_safe_deploy.py` 的写子命令（`install-shim` / `patch-apply` / `patch-revert` / 写模式）、`cam.py` 的缓冲 `backup` / `restore` / `patch` 及受保护分区 `--rw` 挂载——**均已在代码层永久硬锁（`rc=2` 拒绝执行）**；**严禁在真机执行** `mount -o remount,rw /usr` 或用无 `O_DIRECT` 的 `busybox dd` 备份挂载态分区。
 > 4. **防覆盖原厂金库**：`astra_usb.py backup / install` 首次连机会自动以 `O_DIRECT` 导出本机原厂四分区并加只读锁封存至 `.astra_local/vault/<wbi_id>/factory/`，据此动态合成绑定该机自身的 `v4_usb_tx.bundle`，绝不跨机混用静态分区页。
@@ -147,9 +147,9 @@ flowchart LR
 
 | 能力 | 真机表现 | 关键源码 / 参数 |
 | :--- | :--- | :--- |
-| **78 款胶片滤镜 + YAP 颗粒** | LIRO 硬件 3D LUT + 24-Coef 色彩矩阵；三层架构按需流式加载单条 `2604 B`；YAP 硬件五档胶片颗粒；SD 卡 `B:/ASTRA/luts` 优先，机身 `/log/astra_g5/luts` 只读兜底；3 包 `.zplook`：`01_default_56.zplook`（56 款）、`02_fuji_12.zplook`（12 款）、`03_arri_10.zplook`（10 款） | `r72_lut.h`、`r72_lut_hw.h`、`r72_lut_blob.h`、`r70_sdcore.h` |
-| **33 位点视频超采样（8 档）** | 33 处 AV-CAM 超采样位点 + 8 档模式可调；已彻底移除 OpenGate 并解决视频切拍照竞态 | `r38_og.h`、`r72_hires_tbl.h`、`r37_video.h` |
-| **机背屏幕实时校色** | `/dev/mem` 只读备份 VPH 参数，`640×480 RGBA4444` 叠加层 80ms 节拍实时校色；零 `/setting` 写入 | `r40_cal.h`、`r54_menu_render.h` |
+| **78 款胶片滤镜 + YAP 颗粒** | 衍生自 `nolan2628/ZVE10-Plugin`（GPL-3.0）：LIRO 硬件 3D LUT + 24-Coef 色彩矩阵；三层架构按需流式加载单条 `2604 B`；YAP 硬件五档胶片颗粒；SD 卡 `B:/ASTRA/luts` 优先，机身 `/log/astra_g5/luts` 只读兜底；3 包 `.zplook`：`01_default_56.zplook`（56 款）、`02_fuji_12.zplook`（12 款）、`03_arri_10.zplook`（10 款） | `r72_lut.h`、`r72_lut_hw.h`、`r72_lut_blob.h`、`r70_sdcore.h` |
+| **33 位点视频超采样（8 档）** | 同步自 `nolan2628/ZVE10-Plugin`（GPL-3.0）：33 处 AV-CAM 超采样位点 + 8 档模式可调；已彻底移除 OpenGate 并解决视频切拍照竞态 | `r38_og.h`、`r72_hires_tbl.h`、`r37_video.h` |
+| **机背屏幕实时校色** | 同步自 `nolan2628/ZVE10-Plugin`（GPL-3.0）：`/dev/mem` 只读备份 VPH 参数，`640×480 RGBA4444` 叠加层 80ms 节拍实时校色；零 `/setting` 写入 | `r40_cal.h`、`r54_menu_render.h` |
 | **自定义 WAV 快门音 + 16 档音量联动** | WAV → Sony F0（24 kHz / 32 B 块）实时转码，`<0.5 ms` 内联播放；SD 卡 `B:/ASTRA/sounds` 优先 + `/log/astra_g5/sounds` 兜底；菜单 16 档音量 `raw=0..15` 映射 UI `15..0` | `r40_snd.h`、`r40_snd_data.h`、`r43_sdwav.h`、`r75_touch_snd.h`、`r78_shutter.h` |
 | **ISO AUTO 最小快门速度** | 移植自 `dino2048/ZV-E10-Mods`，原生融合进「★ 我的菜单」；支持自动 5 档 + `1/4000..30"` 共 18 档 | `r74_minss.h`、`r64_mymenu.h` |
 
@@ -266,7 +266,7 @@ uv run --with pyusb --with libusb-package python tools/flash/flash_robust.py `
 
 ## 免 Pico / 免 Zig 纯 USB 四步快速开始（推荐）
 
-无需 RP2040 Pico 硬件注入器，也无需安装 `ziglang` 交叉编译器：仓库已在 `prebuilt/armv7/` 附带 8 件零专有字节开源预编译 ARMv7 载荷与 3 组 78 款 `.zplook` 胶片滤镜包，仅需一根普通 USB-C 数据线即可通过统一入口 `astra_usb.py` 完成全自动防脑裂备份、动态事务包合成、首次固化、日常热更新与对称还原。
+无需 RP2040 Pico 硬件注入器，也无需安装 `ziglang` 交叉编译器：仓库已在 `prebuilt/armv7/` 附带 8 件零专有字节 GPL-3.0 开源预编译 ARMv7 载荷与 3 组 78 款 `.zplook` 胶片滤镜包（源自 `nolan2628/ZVE10-Plugin`），仅需一根普通 USB-C 数据线即可通过统一入口 `astra_usb.py` 完成全自动防脑裂备份、动态事务包合成、首次固化、日常热更新与对称还原。
 
 ### 用 AI Agent 自动引导刷机（一键复制防踩坑提示词）
 
@@ -666,7 +666,8 @@ finally:
   - [firmware/README.md](firmware/README.md) —— `firmware/` 本地输入占位说明
   - [docs/hardware-flashing-and-recovery.md](docs/hardware-flashing-and-recovery.md) —— 历史刷机/沙盒/救砖说明（含旧 `check_image.py` 流程，**仅作历史参考，H8 不得混用**）
   - [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) / [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md) —— 历史运行手册
-  - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) —— 第三方组件与许可证归属
+  - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) —— 第三方组件、上游衍生代码与许可证归属
+  - [CITATION.cff](CITATION.cff) —— 项目引用与上游署名元数据
 - **Fastboot 上游文档**：
   - [tools/flash/toolkit_fastboot/README.md](tools/flash/toolkit_fastboot/README.md) —— Toolkit Fastboot 协议与工具链总览
   - [tools/flash/toolkit_fastboot/pico/README.md](tools/flash/toolkit_fastboot/pico/README.md) —— Pico 开漏发送器固件编译与使用
@@ -685,9 +686,10 @@ finally:
 
 本项目建立在以下开源研究与工程工作之上，谨向各上游作者与社区致谢：
 
-- [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public) —— 上游基础架构与早期跨代移植工程基线（含 `camtool` 上游）。
-- [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) —— 索尼微单 Fastboot 协议、`stage1.bin` / `stage2-flash.bin` 1 MiB Sparse 刷写与 Darwin `0x16` 硬件保活。
-- [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods) —— ISO AUTO 最小快门速度（`r74_minss`）移植来源。
+- [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public)（GPL-3.0）—— 上游基础架构与早期跨代移植工程基线（含 `camtool` 上游；详见 [CITATION.cff](CITATION.cff)）。
+- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）—— 3 组 78 款 `ZPLOOK01` 胶片滤镜包（含 `01_default_56.zplook`）、LIRO 硬件 3D LUT / 色彩矩阵钩子与 SHM 协议（`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h`）、33 位点视频超采样表（`r72_hires_tbl.h` / `r38_og.h`）及机背屏幕实时校色优化（`r40_cal.h`）的上游实现来源。
+- [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)（MIT）—— 索尼微单 Fastboot 协议、`stage1.bin` / `stage2-flash.bin` 1 MiB Sparse 刷写与 Darwin `0x16` 硬件保活。
+- [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods)（GPL-3.0）—— ISO AUTO 最小快门速度（`r74_minss`）移植来源。
 - [chocotan/zve10-qemu](https://github.com/chocotan/zve10-qemu) —— QEMU `-M zve10` 机器模型与 ZV-E10 仿真环境。
 - [DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE) —— Sony Gen4/Gen5 逆向研究与固件解包支持。
 - [erlla/sony-a7m4-custom-firmware](https://github.com/erlla/sony-a7m4-custom-firmware) —— 自定义固件、刷写流程与自定义 LUT 训练方案。
@@ -699,4 +701,4 @@ finally:
 
 ## License
 
-代码、脚本与原创文档采用 [MIT License](LICENSE) 开源；第三方组件与上游归属见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。本项目为独立开源研究，与 Sony Group Corporation 无关联，不包含或分发任何 Sony 专有固件、镜像或 UI 资源。
+本仓库整体（含源码、脚本、`prebuilt/armv7/` 预编译载荷、`.zplook` 滤镜资产与文档）采用 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 开源。任何借鉴、修改或二次分发本仓库代码与产物的衍生作品，均须保留原版权与出处署名（参见 [CITATION.cff](CITATION.cff) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）并以相同 GPL-3.0 协议开源；内置的宽松协议第三方组件（如 MIT 协议的 `Sony-PMCA-RE`、`zv-e10-toolkit`）保留其各自许可声明。本项目为独立开源研究，与 Sony Group Corporation 无关联，不包含或分发任何 Sony 专有固件、镜像或 UI 资源。

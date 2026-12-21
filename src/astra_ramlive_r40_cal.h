@@ -2,6 +2,8 @@
 #define ASTRA_RAMLIVE_R40_CAL_H
 
 /*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Derived from nolan2628/ZVE10-Plugin (GPL-3.0): https://github.com/nolan2628/ZVE10-Plugin
  * astra_ramlive_r40_cal.h —— R72 纯 RAM 机背屏幕实时校色优化版 (同步 ZVE10-Plugin 0f9524b / a0471cf)
  *
  * 这段代码证明什么：

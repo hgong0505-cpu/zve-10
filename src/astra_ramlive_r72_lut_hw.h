@@ -2,6 +2,8 @@
 #define ASTRA_RAMLIVE_R72_LUT_HW_H
 
 /*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Derived from nolan2628/ZVE10-Plugin (GPL-3.0): https://github.com/nolan2628/ZVE10-Plugin
  * astra_ramlive_r72_lut_hw.h —— R72 LIRO 硬件 3D LUT / 24-Coef 色彩引擎与 YAP 胶片颗粒底层驱动
  *
  * 这段代码证明什么：

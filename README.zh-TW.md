@@ -1,4 +1,4 @@
-# ZV-E10 ASTRA Port
+# zve10菜单插件
 
 [English](README.en.md) | [简体中文](README.md) | **繁體中文** | [日本語](README.ja.md)
 
@@ -8,7 +8,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Audience-Developers%20Only-critical" height="20" alt="Audience: Developers Only">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" height="20" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" height="20" alt="License: GPLv3"></a>
   <a href="https://github.com/hgong0505-cpu/zve-10/stargazers"><img src="https://img.shields.io/github/stars/hgong0505-cpu/zve-10?style=flat" height="20" alt="GitHub Stars"></a>
   <a href="https://github.com/hgong0505-cpu/zve-10/issues"><img src="https://img.shields.io/github/issues/hgong0505-cpu/zve-10" height="20" alt="GitHub Issues"></a>
   <a href="docs/index.html"><img src="https://img.shields.io/badge/Showcase-GitHub%20Pages-181717?logo=githubpages&logoColor=white" height="20" alt="Showcase Page"></a>
@@ -42,7 +42,7 @@
 ## 核心能力
 
 > [!TIP]
-> **已正式上線：免 Pico / 免 Zig 純 USB 四步刷入與對稱無損還原（`astra_usb.py`）** —— 無需 RP2040 Pico 硬體注入器與 `ziglang` 編譯環境（`prebuilt/armv7/` 內建 8 件零專有位元組 MIT 預編譯載荷與 78 款 `.zplook` 膠片濾鏡）。支援自動 `O_DIRECT` 原廠金庫備份、動態合成專屬 Bundle、6 級防撕裂固化（預設 `--c1-idx 63`［階段曝光中自拍定時］單按 `C1` 秒進五代，含 H11–H13 觸控與回放最佳化）及一鍵還原原廠。可直接複製根目錄 **[`AGENTS.md`](AGENTS.md)** 中的提示詞交給 Claude Code / Cursor / Codex / Gemini CLI 全程防踩坑引導刷機（完整教學見 [簡體中文 README](README.md)）。
+> **已正式上線：免 Pico / 免 Zig 純 USB 四步刷入與對稱無損還原（`astra_usb.py`）** —— 無需 RP2040 Pico 硬體注入器與 `ziglang` 編譯環境（`prebuilt/armv7/` 內建 8 件零專有位元組 GPL-3.0 開源預編譯載荷與 78 款 `.zplook` 膠片濾鏡，源自 `nolan2628/ZVE10-Plugin`）。支援自動 `O_DIRECT` 原廠金庫備份、動態合成專屬 Bundle、6 級防撕裂固化（預設 `--c1-idx 63`［階段曝光中自拍定時］單按 `C1` 秒進五代，含 H11–H13 觸控與回放最佳化）及一鍵還原原廠。可直接複製根目錄 **[`AGENTS.md`](AGENTS.md)** 中的提示詞交給 Claude Code / Cursor / Codex / Gemini CLI 全程防踩坑引導刷機（完整教學見 [簡體中文 README](README.md)）。
 
 - **跨代執行期墊片（`src/appFwBoot_g4host.c`）**：
   - 獨立 **16MB 專屬堆疊執行緒**載入 `appFw.so`，規避 2,730 個 `.init_array` 建構函式（單幀最高 3.28MB）導致的預設執行緒堆疊溢位與 32-bit VMA 耗盡。
@@ -180,9 +180,10 @@ uv run python tools/flash/flash_robust.py `
 
 本專案建立在以下開源研究與工程工作之上，謹向各上游作者與社群致謝：
 
-- [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public) —— 上游基礎架構與早期跨代移植工程基線（含 `camtool` 上游）。
-- [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) —— 索尼微單 Fastboot 協定、`stage1.bin` / `stage2-flash.bin` 1 MiB Sparse 刷寫與 Darwin `0x16` 硬體保活。
-- [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods) —— ISO AUTO 最小快門速度（`r74_minss`）移植來源。
+- [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public)（GPL-3.0）—— 上游基礎架構與早期跨代移植工程基線（含 `camtool` 上游；詳見 [CITATION.cff](CITATION.cff)）。
+- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）—— 3 組 78 款 `ZPLOOK01` 膠片濾鏡包（含 `01_default_56.zplook`）、LIRO 硬體 3D LUT / 色彩矩陣鉤子與 SHM 協定（`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h`）、33 位點影片超採樣表（`r72_hires_tbl.h` / `r38_og.h`）及機背螢幕即時校色最佳化（`r40_cal.h`）的上游實作來源。
+- [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)（MIT）—— 索尼微單 Fastboot 協定、`stage1.bin` / `stage2-flash.bin` 1 MiB Sparse 刷寫與 Darwin `0x16` 硬體保活。
+- [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods)（GPL-3.0）—— ISO AUTO 最小快門速度（`r74_minss`）移植來源。
 - [chocotan/zve10-qemu](https://github.com/chocotan/zve10-qemu) —— QEMU `-M zve10` 機器模型與 ZV-E10 模擬環境。
 - [DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE) —— Sony Gen4/Gen5 逆向研究與韌體解包支援。
 - [erlla/sony-a7m4-custom-firmware](https://github.com/erlla/sony-a7m4-custom-firmware) —— 自訂固件、刷寫流程與自訂 LUT 訓練方案。
@@ -194,4 +195,4 @@ uv run python tools/flash/flash_robust.py `
 
 ## License
 
-程式碼、腳本與原創文件採用 [MIT License](LICENSE) 開源；第三方引用見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+本儲存庫整體（含程式碼、腳本、`prebuilt/armv7/` 預編譯載荷、`.zplook` 濾鏡資產與文件）採用 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 開源；任何衍生作品須保留原版權與出處署名（參見 [CITATION.cff](CITATION.cff) 與 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）並以相同 GPL-3.0 授權公開。內建之寬鬆授權第三方元件（如 MIT 授權的 `Sony-PMCA-RE`、`zv-e10-toolkit`）保留其各自授權聲明。

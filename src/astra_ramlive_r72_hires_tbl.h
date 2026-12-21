@@ -2,6 +2,8 @@
 #define ASTRA_RAMLIVE_R72_HIRES_TBL_H
 
 /*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Derived from nolan2628/ZVE10-Plugin (GPL-3.0): https://github.com/nolan2628/ZVE10-Plugin
  * astra_ramlive_r72_hires_tbl.h —— R72 同步 ZVE10-Plugin 最新 33 位点超采样表与 8 档模式定义
  *
  * 这段代码证明什么：

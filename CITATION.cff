@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use, fork, or reference this project, its toolchain, or reverse-engineering documentation in your work, please cite it along with the upstream repositories below and comply with the GNU GPLv3 license."
+title: "zve10菜单插件"
+authors:
+  - alias: "nolan2628"
+  - alias: "hgong0505-cpu"
+license: "GPL-3.0"
+repository-code: "https://github.com/hgong0505-cpu/zve-10"
+url: "https://hgong0505-cpu.github.io/zve-10/"
+keywords:
+  - sony
+  - zve10
+  - astra
+  - firmware
+  - qemu
+  - reverse-engineering
+references:
+  - type: software
+    title: "ZVE10-ASTRA-Port"
+    authors:
+      - alias: "nolan2628"
+    license: "GPL-3.0"
+    repository-code: "https://github.com/nolan2628/ZVE10-Astra-Public"
+    notes: "Primary upstream cross-generation porting baseline and engineering architecture (relicensed from MIT to GPL-3.0 in commit 7e459aa on 2026-11-26)."
+  - type: software
+    title: "ZVE10-Plugin"
+    authors:
+      - alias: "nolan2628"
+    license: "GPL-3.0"
+    repository-code: "https://github.com/nolan2628/ZVE10-Plugin"
+    notes: "Upstream source of ZPLOOK01 film look packs, LIRO hardware 3D LUT / color hook and SHM protocol, 33-site video oversampling tables, and rear LCD calibration fixes."

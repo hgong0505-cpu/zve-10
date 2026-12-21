@@ -1,4 +1,4 @@
-# CLAUDE.md — ZV-E10 ASTRA Repository Instructions
+# CLAUDE.md — zve10菜单插件 Repository Instructions
 
 Before running any command or guiding a user to flash, update, or restore a Sony ZV-E10 camera, **read [`AGENTS.md`](AGENTS.md) in full**.
 

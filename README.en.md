@@ -1,4 +1,4 @@
-# ZV-E10 ASTRA Port
+# zve10菜单插件
 
 **English** | [简体中文](README.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [Showcase](docs/index.html)
 
@@ -8,7 +8,7 @@
   <img src="https://img.shields.io/badge/Audience-Developers%20Only-critical" height="20" alt="Audience: Developers Only">
   <img src="https://img.shields.io/badge/Target-Sony%20ZV--E10%20FW%202.03-2ea44f" height="20" alt="Target: Sony ZV-E10 FW 2.03">
   <img src="https://img.shields.io/badge/Architecture-RAM--Live%20%2B%20H8%20Zero--Copy%20Solidify-ff5a00" height="20" alt="Architecture: RAM-Live + H8 Zero-Copy Solidify">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" height="20" alt="License: MIT"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" height="20" alt="License: GPLv3"></a>
   <a href="docs/index.html"><img src="https://img.shields.io/badge/Showcase-GitHub%20Pages-181717?logo=githubpages&logoColor=white" height="20" alt="Showcase Page"></a>
 </p>
 
@@ -129,7 +129,7 @@ flowchart LR
 ## Full-Ecosystem Hardware Capability Matrix
 
 > [!TIP]
-> **NOW LIVE: Pico-Free & Zig-Free Pure-USB 4-Step Install & Symmetric Restore (`astra_usb.py`)** — No RP2040 Pico injector and no `ziglang` toolchain required (`prebuilt/armv7/` ships 8 zero-proprietary-byte MIT ARMv7 binaries + 78 `.zplook` film looks). Run `uv run python astra_usb.py import-gen5 --from <ZV1M2_UNPACKED_DIR>` → `doctor` (bind Zadig `WinUSB` to **both** `054C:0D95` and `054C:0336` on Windows, keep `MAPS_V4_HITS=0` by not pressing `Fn`/`C1` before USB) → `install --confirm` (default `--c1-idx 63` Self-timer during Bracket for single-press `C1` entry, with H11–H13 touch/playback optimizations) → `restore --confirm`. For AI-assisted pitfall-free flashing, paste the prompt from **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** into Claude Code, Cursor, Codex, or Gemini CLI.
+> **NOW LIVE: Pico-Free & Zig-Free Pure-USB 4-Step Install & Symmetric Restore (`astra_usb.py`)** — No RP2040 Pico injector and no `ziglang` toolchain required (`prebuilt/armv7/` ships 8 zero-proprietary-byte GPL-3.0 ARMv7 binaries + 78 `.zplook` film looks derived from `nolan2628/ZVE10-Plugin`). Run `uv run python astra_usb.py import-gen5 --from <ZV1M2_UNPACKED_DIR>` → `doctor` (bind Zadig `WinUSB` to **both** `054C:0D95` and `054C:0336` on Windows, keep `MAPS_V4_HITS=0` by not pressing `Fn`/`C1` before USB) → `install --confirm` (default `--c1-idx 63` Self-timer during Bracket for single-press `C1` entry, with H11–H13 touch/playback optimizations) → `restore --confirm`. For AI-assisted pitfall-free flashing, paste the prompt from **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** into Claude Code, Cursor, Codex, or Gemini CLI.
 
 ### Cross-Generation Capture Core
 
@@ -148,9 +148,9 @@ flowchart LR
 
 | Capability | Hardware Behavior | Key Source / Parameters |
 | :--- | :--- | :--- |
-| **78 film looks + YAP grain** | LIRO hardware 3D LUT + 24-coefficient color matrix; three-layer architecture streams `2604 B` per look on demand; five-level YAP hardware film grain; prefers SD `B:/ASTRA/luts` with read-only `/log/astra_g5/luts` fallback; 3 `.zplook` packs: `01_default_56.zplook` (56 looks), `02_fuji_12.zplook` (12 looks), `03_arri_10.zplook` (10 looks) | `r72_lut.h`, `r72_lut_hw.h`, `r72_lut_blob.h`, `r70_sdcore.h` |
-| **33-site video oversampling (8 levels)** | 33 AV-CAM oversampling sites + 8 adjustable modes; OpenGate fully removed and video-to-still race conditions fixed | `r38_og.h`, `r72_hires_tbl.h`, `r37_video.h` |
-| **Real-time rear LCD calibration** | Read-only VPH parameter backup via `/dev/mem`, applied on a `640×480 RGBA4444` overlay at an 80 ms cadence; zero `/setting` writes | `r40_cal.h`, `r54_menu_render.h` |
+| **78 film looks + YAP grain** | Derived from `nolan2628/ZVE10-Plugin` (GPL-3.0): LIRO hardware 3D LUT + 24-coefficient color matrix; three-layer architecture streams `2604 B` per look on demand; five-level YAP hardware film grain; prefers SD `B:/ASTRA/luts` with read-only `/log/astra_g5/luts` fallback; 3 `.zplook` packs: `01_default_56.zplook` (56 looks), `02_fuji_12.zplook` (12 looks), `03_arri_10.zplook` (10 looks) | `r72_lut.h`, `r72_lut_hw.h`, `r72_lut_blob.h`, `r70_sdcore.h` |
+| **33-site video oversampling (8 levels)** | Synced from `nolan2628/ZVE10-Plugin` (GPL-3.0): 33 AV-CAM oversampling sites + 8 adjustable modes; OpenGate fully removed and video-to-still race conditions fixed | `r38_og.h`, `r72_hires_tbl.h`, `r37_video.h` |
+| **Real-time rear LCD calibration** | Synced from `nolan2628/ZVE10-Plugin` (GPL-3.0): read-only VPH parameter backup via `/dev/mem`, applied on a `640×480 RGBA4444` overlay at an 80 ms cadence; zero `/setting` writes | `r40_cal.h`, `r54_menu_render.h` |
 | **Custom WAV shutter sound + 16-level volume** | Real-time WAV → Sony F0 (24 kHz / 32 B blocks) transcode with `<0.5 ms` inline playback; prefers SD `B:/ASTRA/sounds` with `/log/astra_g5/sounds` fallback; 16 menu volume levels `raw=0..15` map to UI `15..0` | `r40_snd.h`, `r40_snd_data.h`, `r43_sdwav.h`, `r75_touch_snd.h`, `r78_shutter.h` |
 | **ISO AUTO minimum shutter speed** | Ported from `dino2048/ZV-E10-Mods` and natively integrated into "★ My Menu"; Auto 5 levels plus `1/4000..30"` (18 levels total) | `r74_minss.h`, `r64_mymenu.h` |
 
@@ -570,7 +570,8 @@ After `PASS | FULL_300MB_NFLASHA15_AND_WBI1_100%_VERIFIED`: **unplug all USB / P
   - [firmware/README.md](firmware/README.md) — `firmware/` local input placeholder notes
   - [docs/hardware-flashing-and-recovery.md](docs/hardware-flashing-and-recovery.md) — Historical flashing/sandbox/recovery notes (still mentions the legacy `check_image.py` flow; **historical reference only, must not be mixed with H8**)
   - [OPERATIONS_RUNBOOK.md](OPERATIONS_RUNBOOK.md) / [docs/OPERATIONS_RUNBOOK.md](docs/OPERATIONS_RUNBOOK.md) — Historical operations runbook
-  - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Third-party components and license attribution
+  - [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — Third-party components, upstream derivatives, and license attribution
+  - [CITATION.cff](CITATION.cff) — Project citation and upstream attribution metadata
 - **Upstream Fastboot Documentation**:
   - [tools/flash/toolkit_fastboot/README.md](tools/flash/toolkit_fastboot/README.md) — Toolkit Fastboot protocol and toolchain overview
   - [tools/flash/toolkit_fastboot/pico/README.md](tools/flash/toolkit_fastboot/pico/README.md) — Pico open-drain sender firmware build and usage
@@ -588,9 +589,10 @@ After `PASS | FULL_300MB_NFLASHA15_AND_WBI1_100%_VERIFIED`: **unplug all USB / P
 
 This project builds on the following open-source research and engineering efforts. Our thanks go to the upstream authors and communities:
 
-- [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public) — Upstream baseline architecture and early cross-generation porting engineering (including the `camtool` upstream).
-- [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) — Sony mirrorless Fastboot protocol, `stage1.bin` / `stage2-flash.bin` 1 MiB Sparse flashing, and Darwin `0x16` hardware keepalive.
-- [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods) — Source of the ISO AUTO minimum shutter speed port (`r74_minss`).
+- [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public) (GPL-3.0) — Upstream baseline architecture and early cross-generation porting engineering (including the `camtool` upstream; see [CITATION.cff](CITATION.cff)).
+- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin) (GPL-3.0) — Upstream source of the 3 `ZPLOOK01` film look packs (78 looks, incl. `01_default_56.zplook`), LIRO hardware 3D LUT / color matrix hook and SHM ABI (`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h`), 33-site video oversampling tables (`r72_hires_tbl.h` / `r38_og.h`), and rear LCD VPH calibration fixes (`r40_cal.h`).
+- [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) (MIT) — Sony mirrorless Fastboot protocol, `stage1.bin` / `stage2-flash.bin` 1 MiB Sparse flashing, and Darwin `0x16` hardware keepalive.
+- [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods) (GPL-3.0) — Source of the ISO AUTO minimum shutter speed port (`r74_minss`).
 - [chocotan/zve10-qemu](https://github.com/chocotan/zve10-qemu) — QEMU `-M zve10` machine model and ZV-E10 emulation environment.
 - [DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE) — Sony Gen4/Gen5 reverse-engineering research and firmware unpacking support.
 - [erlla/sony-a7m4-custom-firmware](https://github.com/erlla/sony-a7m4-custom-firmware) — Custom firmware, flashing workflows, and custom LUT training.
@@ -602,4 +604,4 @@ Other third-party components (`ma1co/Sony-PMCA-RE`, `ma1co/fwtool.py`, `chocotan
 
 ## License
 
-Code, scripts, and original documentation are licensed under the [MIT License](LICENSE); third-party components and upstream attribution are covered in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This is an independent open-source research project, not affiliated with Sony Group Corporation, and it does not contain or distribute any Sony proprietary firmware, images, or UI assets.
+This repository as a whole (code, scripts, `prebuilt/armv7/` binaries, `.zplook` look packs, and documentation) is licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)**. Any derivative work must preserve original copyright and attribution notices (see [CITATION.cff](CITATION.cff) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)) and be distributed under GPL-3.0; bundled permissive third-party components (such as MIT-licensed `Sony-PMCA-RE` and `zv-e10-toolkit`) retain their own notices. This is an independent open-source research project, not affiliated with Sony Group Corporation, and it does not contain or distribute any Sony proprietary firmware, images, or UI assets.

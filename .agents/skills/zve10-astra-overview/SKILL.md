@@ -1,14 +1,14 @@
 ---
 name: zve10-astra-overview
 description: >-
-  Entry-point overview and context router for the ZVE10-ASTRA-Port repository
+  Entry-point overview and context router for the zve10菜单插件 repository
   (porting Sony ZV-1M2 Gen 5 ASTRA menu UI and touch interaction to Sony ZV-E10 Gen 4).
   Use when onboarding to the repository, checking architecture boundaries, preparing
   user-supplied firmware inputs, or routing tasks to QEMU, hardware flashing, or
   reverse-engineering methodology sub-skills.
 ---
 
-# ZV-E10 ASTRA Port 项目总览与任务路由
+# zve10菜单插件 项目总览与任务路由
 
 本 Skill 作为整个开源移植仓库的全局上下文入口，帮助 Agent 快速理解目录边界、四大不可违背的工程公理，并将具体任务精准分派给对应专职 Skill。
 
@@ -18,7 +18,7 @@ description: >-
 
 ```text
 .
-├── src/                  # 原创 C / ARM 汇编源码（appFwBoot_g4host.c, libObjShim.S 等）
+├── src/                  # 开源 C / ARM 汇编源码（GPL-3.0，含上游衍生模块；appFwBoot_g4host.c, libObjShim.S 等）
 ├── manifests/            # 纯元数据 JSON（557 符号重命名映射表、镜像删改清单）
 ├── tools/
 │   ├── build/            # 提取输入 (prepare_inputs.py)、补丁、交叉编译与 ext2 镜像构建

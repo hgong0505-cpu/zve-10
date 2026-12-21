@@ -1,4 +1,4 @@
-# ZV-E10 ASTRA 免 Pico 纯 USB 还原与首次固化：Agent 自动执行索引 (`AGENT_USB_SOLIDIFY_INDEX.md`)
+# zve10菜单插件 免 Pico 纯 USB 还原与首次固化：Agent 自动执行索引 (`AGENT_USB_SOLIDIFY_INDEX.md`)
 
 > **适用机型与固件**：Sony ZV-E10 · 系统固件 `v2.03` (`30110_06.2026060501`)  
 > **方案代号**：H9-R4 — 免 Pico 纯 USB 只读挂载态 `O_DIRECT` 6 级防撕裂对称还原 (`restore`) 与首次固化 (`install`) 真机端到端验证  

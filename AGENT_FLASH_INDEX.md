@@ -1,4 +1,4 @@
-# ZV-E10 ASTRA Gen5 新固化方案：Agent 自动刷入执行索引 (`AGENT_FLASH_INDEX.md`)
+# zve10菜单插件 Gen5 新固化方案：Agent 自动刷入执行索引 (`AGENT_FLASH_INDEX.md`)
 
 > **适用机型与固件**：Sony ZV-E10 · 系统固件 `v2.03` (`30110_06.2026060501`)  
 > **重要路由说明**：常规首次刷入、日常更新与无损还原已升级为**免 Pico / 免 Zig 纯 USB 方案（`astra_usb.py`）**，请优先遵循根目录 **[`AGENTS.md`](AGENTS.md)**！本文件仅在 `/usr` 损坏无法正常开机、需动用 **RP2040 Pico BootROM 串口注入进 Fastboot (`18D1:4EE0`) 硬件救砖**时使用。  

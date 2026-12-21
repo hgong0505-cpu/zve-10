@@ -2,6 +2,8 @@
 #define ASTRA_RAMLIVE_R72_LUT_H
 
 /*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Uses ZPLOOK01 format & LIRO hook from nolan2628/ZVE10-Plugin (GPL-3.0): https://github.com/nolan2628/ZVE10-Plugin
  * astra_ramlive_r72_lut.h —— R72 三层架构胶片滤镜与颗粒管理器 (SD 卡 B:/ASTRA/luts 按需单条 2604B 流式加载)
  *
  * 这段代码证明什么：

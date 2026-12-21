@@ -2,6 +2,8 @@
 #define ASTRA_RAMLIVE_R38_OG_H
 
 /*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Derived from nolan2628/ZVE10-Plugin (GPL-3.0): https://github.com/nolan2628/ZVE10-Plugin
  * astra_ramlive_r38_og.h —— R72 纯 RAM 33 位点超采样引擎 + Gen5 libmp5 容器宽高修正 (已彻底移除 OpenGate)
  *
  * 这段代码证明什么：

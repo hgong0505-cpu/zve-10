@@ -1,6 +1,8 @@
 #ifndef ASTRA_RAMLIVE_R72_LUT_BLOB_H
 #define ASTRA_RAMLIVE_R72_LUT_BLOB_H
 /*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Derived from nolan2628/ZVE10-Plugin (GPL-3.0): https://github.com/nolan2628/ZVE10-Plugin
  * astra_ramlive_r72_lut_blob.h —— R72 LIRO 硬件 3D LUT / 色彩矩阵 freestanding 钩子与原厂基线表
  * 这段代码证明什么：
  *   本表全部 7+17 个 CC VTable 指针、72 项 EC_Dir 指针与 0x63B024B5 前言均经本机 nflasha3.bin(+0x14000) 100% 核验。

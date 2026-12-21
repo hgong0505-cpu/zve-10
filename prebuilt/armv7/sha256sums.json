@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "target_arch": "armv7-linux-gnueabi (GLIBC_2.4, e_flags=0x05000002)",
-  "license": "MIT (100% original open-source C/Thumb-2 code, 0 Sony proprietary bytes)",
+  "license": "GPL-3.0 (open-source C/Thumb-2 code including GPL-3.0 upstream derivatives from nolan2628/ZVE10-Astra-Public, nolan2628/ZVE10-Plugin & dino2048/ZV-E10-Mods; 0 Sony proprietary bytes)",
   "artifacts": {
     "appFwBoot_ramlive.so": {
       "size": 450624,

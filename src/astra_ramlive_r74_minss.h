@@ -2,6 +2,8 @@
 #define ASTRA_RAMLIVE_R74_MINSS_H
 
 /*
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Ported from dino2048/ZV-E10-Mods (GPL-3.0): https://github.com/dino2048/ZV-E10-Mods
  * astra_ramlive_r74_minss.h —— R74 移植 dino2048/ZV-E10-Mods 最小快门速度 (ISO AUTO最小速度) 至 ASTRA 拓展菜单
  *
  * 这段代码证明什么：
