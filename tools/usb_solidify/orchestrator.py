@@ -19,16 +19,10 @@ import jiritsu_lib as jl  # noqa: E402
 import ramlive_launch as rl_mod  # noqa: E402
 from usb_backup_jiritsu import backup_partition, cleanup_tmpfs, parse_partitions, run_self_check, setup_tmpfs_and_dumper  # noqa: E402
 from usb_safe_io import BK_DIR, G5_ROOT, JIT_DIR, cam_sha256, jit_upload_file  # noqa: E402
-from usb_solidify import (
-    C1_PRESETS, DEFAULT_C1_V4_IDX, EXPECT_FW_VER, FALLBACK_ASSETS_DIR,
-    PREBUILT_DIR, VAULT_ROOT, sha256_file, validate_c1_idx, verify_prebuilt_artifacts,
-)
-from usb_solidify.bundle_synth import (
-    extract_factory_v4_bytes, find_existing_locked_vault, seal_factory_vault,
-    synthesize_device_bundle, verify_locked_vault,
-)
+from usb_solidify import C1_PRESETS, DEFAULT_C1_V4_IDX, EXPECT_FW_VER, FALLBACK_ASSETS_DIR, PREBUILT_DIR, VAULT_ROOT, sha256_file, validate_c1_idx, verify_prebuilt_artifacts  # noqa: E402
+from usb_solidify.bundle_synth import extract_factory_v4_bytes, find_existing_locked_vault, seal_factory_vault, synthesize_device_bundle, verify_locked_vault  # noqa: E402
 from usb_solidify.gen5_byof import ensure_open_fallback_sounds, stage_gen5_to_camera, verify_local_gen5_ready  # noqa: E402
-from usb_solidify.sku_gates import compute_wbi_device_id  # noqa: E402
+from usb_solidify.sku_gates import check_preload_conflict, compute_wbi_device_id  # noqa: E402
 
 AUTO_STATE_DIR = "/log/astra_state"
 RAM_STAGE = f"{JIT_DIR}/ram"
@@ -46,6 +40,7 @@ def _probe_camera_wbi_state(require_valid: bool = True) -> dict[str, str]:
         "echo H4K=$(dd if=/dev/nflasha5 bs=4096 count=1 2>/dev/null | /usr/bin/openssl dgst -sha256); "
         "echo HT=$(dd if=/dev/nflasha5 bs=512 skip=1 count=7 2>/dev/null | /usr/bin/openssl dgst -sha256); "
         "echo BM=$(cat /proc/udm/upm_bootmode 2>/dev/null || echo UNKNOWN); "
+        "echo DM=$(cat /setting/mode/dmode 2>/dev/null || true); "
         "echo ===PRELOAD===; cat /setting/mode/preload 2>/dev/null || true"
     )
     rc, out = cam.sh(cmd, timeout=25)
@@ -62,10 +57,10 @@ def _probe_camera_wbi_state(require_valid: bool = True) -> dict[str, str]:
     if len(h4) != 64 or len(h512) != 64 or len(h4k) != 64:
         raise RuntimeError(f"解析相机 /dev/nflasha5 SHA-256 指纹异常: {hdr_part!r}")
     mode, vid = ("WBI1", h512[:12]) if h4 == _WBI1_4B_SHA else (("WBI_DROPPED", h4k[:12]) if (h512 == _Z512_SHA and h4k != _Z4K_SHA) else ("INVALID", ""))
-    pl = ",".join(x.strip() for x in preload_part.splitlines() if x.strip())
+    pl = ",".join(x.strip() for x in preload_part.splitlines() if x.strip() and not x.strip().startswith("#"))
     if require_valid and (mode == "INVALID" or (mode == "WBI_DROPPED" and not bm.startswith("NORM"))):
         raise RuntimeError(f"相机 /dev/nflasha5 或启动态校验未通过: mode={mode} upm_bootmode={bm!r}")
-    return {"wbi_mode": mode, "vault_id": vid, "a5_tail_sha": ht if len(ht) == 64 else "", "bootmode": bm, "preload": pl}
+    return {"wbi_mode": mode, "vault_id": vid, "a5_tail_sha": ht if len(ht) == 64 else "", "bootmode": bm, "dmode": kv.get("DM", ""), "preload": pl}
 
 
 def _check_live_fw_and_maps() -> str:
@@ -149,8 +144,9 @@ def cmd_doctor(offline: bool = False) -> int:
     wbi_ok = st["wbi_mode"] == "WBI1" or (st["wbi_mode"] == "WBI_DROPPED" and st["bootmode"].startswith("NORM"))
     note = " (曾执行 WBI_DROP 冷启动态，原生兼容且零写 nflasha5)" if st["wbi_mode"] == "WBI_DROPPED" else ""
     print(f"  [{'OK' if wbi_ok else 'FAIL'}] 启动形态: {st['wbi_mode']} | upm_bootmode={st['bootmode']} | vault_id={st['vault_id'] or 'INVALID'}{note}")
-    print(f"  [INFO] /setting/mode/preload: {('已启用第三方插件 (' + st['preload'] + ') [只读保留]') if st['preload'] else '未启用 (空)'}")
-    if not wbi_ok:
+    pl_err = check_preload_conflict(st["preload"], st.get("dmode", ""))
+    print(f"  [FAIL] /setting/mode/preload 冲突: {pl_err}" if pl_err else f"  [OK] /setting/mode/preload: 未启用 (空, dmode={st.get('dmode') or '默认'})")
+    if not wbi_ok or pl_err:
         return 1
     live_vault = find_existing_locked_vault(VAULT_ROOT, st["vault_id"], st.get("a5_tail_sha", "")) or vault
     if live_vault and (live_vault / "v4_usb_tx.bundle").is_file():
@@ -160,10 +156,14 @@ def cmd_doctor(offline: bool = False) -> int:
     return 0 if ok_pb else 1
 
 
-def ensure_device_vault_and_bundle(chunk_mb: int = 8) -> tuple[Path, Path, dict]:
+def ensure_device_vault_and_bundle(chunk_mb: int = 8, reject_preload: bool = False) -> tuple[Path, Path, dict]:
     """确保当前连接相机的原厂金库已通过 O_DIRECT 备份锁定，并动态合成专属 v4_usb_tx.bundle。"""
     fw_ver = _check_live_fw_and_maps()
     st = _probe_camera_wbi_state(require_valid=True)
+    if (pl_err := check_preload_conflict(st["preload"], st.get("dmode", ""))):
+        if reject_preload:
+            raise RuntimeError(f"FAIL | F_PRELOAD_CONFLICT: {pl_err}")
+        print(f"  [WARN] {pl_err}")
     vid, tail_sha = st["vault_id"], st.get("a5_tail_sha", "")
     if st["wbi_mode"] == "WBI_DROPPED":
         print(f"  [INFO] 识别到 WBI_DROPPED 冷启动机身 (upm_bootmode={st['bootmode']}, vid={vid})，全程零写 /dev/nflasha5")
@@ -217,7 +217,12 @@ def cmd_install(confirm: bool, c1_idx: int = DEFAULT_C1_V4_IDX) -> int:
         print(f"FAIL | F_GEN5_NOT_IMPORTED: {msg_g5}")
         return 1
 
-    vault_dir, bundle_p, bmeta = ensure_device_vault_and_bundle()
+    try:
+        vault_dir, bundle_p, bmeta = ensure_device_vault_and_bundle(reject_preload=True)
+    except RuntimeError as exc:
+        if "F_PRELOAD_CONFLICT" in str(exc):
+            print(exc); return 1
+        raise
     if stage_gen5_to_camera() != 0:
         return 1
     if rl_mod.cmd_stage_booter() != 0:

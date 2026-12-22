@@ -29,7 +29,7 @@ sys.modules["ziglang"] = None  # type: ignore[assignment]
 from usb_solidify import DEFAULT_C1_V4_IDX, sha256_file, validate_c1_idx, verify_prebuilt_artifacts  # noqa: E402
 from usb_solidify.bundle_synth import seal_factory_vault, synthesize_device_bundle  # noqa: E402
 from usb_solidify.gen5_byof import import_gen5_assets, synthesize_cc0_shutter_sounds  # noqa: E402
-from usb_solidify.sku_gates import verify_factory_baseline  # noqa: E402
+from usb_solidify.sku_gates import check_preload_conflict, verify_factory_baseline  # noqa: E402
 
 GOLDEN_IMMUTABLES: dict[str, tuple[int, str]] = {
     "firmware/backup/nflasha15.bin": (314_572_800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
@@ -191,8 +191,13 @@ def check_oss04_cli_and_line_limits() -> None:
         Path(__file__),
     ]
     over = [f"{p.name}({len(p.read_text(encoding='utf-8').splitlines())})" for p in must_le300 if len(p.read_text(encoding="utf-8").splitlines()) > 300]
-    ok = idx_ok and r_doc.returncode == 0 and (not over)
-    rec("OSS04", ok, f"默认 c1_v4_idx=63 & 11/28 黑名单={idx_ok}, doctor --offline rc={r_doc.returncode}, 单文件<=300行 (超限={over})")
+    pl_ok = (
+        not check_preload_conflict("", "") and not check_preload_conflict("\n# comment\n", "3")
+        and bool(check_preload_conflict("/log/libzve10plugin.so", "3"))
+        and bool(check_preload_conflict("", "3p"))
+    )
+    ok = idx_ok and pl_ok and r_doc.returncode == 0 and (not over)
+    rec("OSS04", ok, f"默认 c1_v4_idx=63 & 11/28 黑名单={idx_ok}, preload/3p冲突门禁={pl_ok}, doctor --offline rc={r_doc.returncode}, 单文件<=300行 (超限={over})")
 
 
 def check_oss05_existing_gates() -> None:

@@ -88,10 +88,10 @@
      ```
    - 阶段 1 握手成功后相机会自动重枚举为 **`054C:0336`**。若终端提示 `054C:0336` 未绑定驱动，让用户在 Zadig 下拉框选中新出现的 **`054C:0336`** 同样替换为 **`WinUSB`**，再重跑一次 `uv run python astra_usb.py doctor`。
    - *(macOS / Linux 无需 Zadig；Linux 如遇权限不足提示使用 `sudo` 或配置 `054c` udev 规则)*。
-3. **放行判据**：`doctor` 输出固件版本 `30110_06.2026060501`、`MAPS_V4_HITS=0`、`USR_MOUNT_RO=1` 且 `启动形态` 为以下二者之一并打印 `[OK]`：
+3. **放行判据**：`doctor` 输出固件版本 `30110_06.2026060501`、`MAPS_V4_HITS=0`、`USR_MOUNT_RO=1`，**`/setting/mode/preload: 未启用 (空)` 且 `dmode != 3p`**，并且 `启动形态` 为以下二者之一并打印 `[OK]`：
    - **`WBI1`**（标准原厂暖启动快照头）；或
-   - **`WBI_DROPPED | upm_bootmode=NORM`**（曾运行 5GHz 解锁 / 第三方插件 `WBI_DROP` 清零前 512 字节、但 `0x200` 起快照流完好的合法冷启动态；H16 已原生兼容，按首 4KB 计算专属 `vault_id` 如 `19a15ad4396a`，**无需也不允许写 `/dev/nflasha5` 恢复 `WBI1` 头**；`/setting/mode/preload` 仅只读提示并原样保留）。
-   - **硬停条件**：若报 `启动形态: INVALID`（如前 4KB 全零或损坏魔数）或 `WBI_DROPPED` 但 `upm_bootmode != NORM`，**必须立即停手拒绝写入**。
+   - **`WBI_DROPPED | upm_bootmode=NORM`**（曾运行 `WBI_DROP` 清零前 512 字节、但 `0x200` 起快照流完好的合法冷启动态；H16 已原生兼容，按首 4KB 计算专属 `vault_id` 如 `19a15ad4396a`，**无需也不允许写 `/dev/nflasha5` 恢复 `WBI1` 头**）。
+   - **硬停条件**：① 若报 `启动形态: INVALID`（如前 4KB 全零或损坏魔数）或 `WBI_DROPPED` 但 `upm_bootmode != NORM`，**必须立即停手拒绝写入**；② 若报 **`/setting/mode/preload 冲突` / `F_PRELOAD_CONFLICT`**（检测到残留第三方 `LD_PRELOAD` 插件或 `dmode=3p`，如 `ZVE10-Plugin` 的 `/log/libzve10plugin.so`），**严禁强刷**（与五代 ASTRA 在 `im.elf` 同进程抢占 GPU/VDF/输入会致按 `C1` 黑屏），必须先引导用户用原插件卸载（`ZVE10-Plugin` 可在 SD 卡根目录新建无后缀空文件 **`ZVP_UNINSTALL`** 开机一次，或运行原脚本 `--uninstall` + `--restore-warmboot` + `--reboot`）直至 `doctor` 显示 `preload` 为空后再继续。
 
 ### Phase 3：一键原厂金库备份 + 专属 Bundle 合成 + 6 级防撕裂固化
 
@@ -144,7 +144,8 @@ uv run python astra_usb.py install --confirm
 | :--- | :--- | :--- |
 | Windows 跑 `doctor` 卡在阶段 2 或报找不到 `054C:0336` 驱动 | 只给 `054C:0D95` 装了 WinUSB，相机重枚举为 `054C:0336` 后无 WinUSB 驱动 | 保持相机连线，打开 Zadig → `Options -> List All Devices` → 选中 **`054C:0336`** 安装 **`WinUSB`**，重跑 `doctor` |
 | 报 `MAPS_V4_HITS != 0` 拒绝写入 | 本次开机插 USB 前按过 `Fn` 或 `C1`，`im.elf` 已映射 `viewUnified4.so` | 拔线 → 相机拨 `OFF` 等 3 秒 → 拨 `ON`（**不要按任何按键**）→ 重新插 USB 重跑 |
-| 刷完后按 `C1` 没进五代（弹出原厂提示、黑屏卡死或没反应） | ① 未装镜头，或在四代动态影像（视频）/ S&Q 模式下按 `C1` 导致卡死并触发 2 次自动熔断 (`fail_v2 >= 2`)；或 ② 还插着电脑 USB 线；或 ③ 四代菜单静止影像 `C1` 未绑为［阶段曝光中自拍定时］ | ① **装好镜头、切回四代「静止影像（拍照）」模式并开关机一次**，随后同时按住 **`PLAY + DELETE` 再按 `C1`**（或在 SD 卡根目录新建空文件 **`ASTRA_RESET`** 开机按一次 `C1`）清零熔断；② 拔掉 USB 线再试；③ 核对 Phase 4 绑定并开关机保存 |
+| 刷完后按 `C1` 没进五代（弹出原厂提示、黑屏卡死或没反应） | ① 机身残留第三方 `LD_PRELOAD` 插件（`dmode=3p` / `/setting/mode/preload` 非空）与五代热切抢占 GPU/VDF/输入；或 ② 未装镜头，或在四代动态影像（视频）/ S&Q 模式下按 `C1` 导致卡死并触发 2 次自动熔断 (`fail_v2 >= 2`)；或 ③ 还插着电脑 USB 线 / 四代 `C1` 未绑为［阶段曝光中自拍定时］ | ① 先跑 `doctor` 确认 `/setting/mode/preload` 为空（若有残留按下方 `F_PRELOAD_CONFLICT` 行先卸载）；② **装好镜头、切回四代「静止影像（拍照）」模式并开关机一次**，随后同时按住 **`PLAY + DELETE` 再按 `C1`**（或 SD 卡根目录放空文件 **`ASTRA_RESET`** 开机按一次 `C1`）清零熔断；③ 拔掉 USB 线、核对 Phase 4 绑定并开关机保存；若排除以上仍黑屏，在四代开机（勿按 `C1`/`Fn`）插 USB 运行 `uv run python tools/flash/pull_live_c1_logs.py` 提取 `build_out/live_c1_logs/` 定位 |
+| 报 `F_PRELOAD_CONFLICT` 或 `doctor` 提示 `/setting/mode/preload 冲突`（`dmode=3p`） | 机身之前安装过第三方 `LD_PRELOAD` 插件（如 `ZVE10-Plugin` 的 `/log/libzve10plugin.so`）且尚未卸载，与五代 ASTRA 不能共存于 `im.elf` | **严禁绕过拦截强刷**；先用原插件完整卸载：`ZVE10-Plugin` 用户在 **SD 卡根目录新建无后缀空文件 `ZVP_UNINSTALL`** 插卡开机一次（或用原脚本跑 `--uninstall` + `--restore-warmboot` + `--reboot`），其他插件按原说明清空 `/setting/mode/preload` 并恢复 `dmode=3`，再重跑 `doctor` 见 `[OK]` 后执行 `install --confirm` |
 | 首按 `C1` 先弹四代「图片配置文件」列表，再进子项才切五代 | 四代 `C1` 仍绑在旧方案的「图片配置文件」（`idx=11->51` 两步视图） | 将四代 `C1` 改绑为 **［阶段曝光中自拍定时］** 并运行 `astra_usb.py update-ramlive --c1-idx 63` |
 | 刷写中途 USB 线被碰掉或终端意外超时中断，显示 `PARTIAL_RECOVERABLE` | 6 级防撕裂事务停在中间幂等阶段（未破坏挂载态只读一致性） | 无需惊慌，重连 USB 直接**原样重跑** `uv run python astra_usb.py install --confirm`（或 `restore --confirm`）即可自动断点续跑收敛 |
 | 装了 WinUSB 后平时想用 USB 线拷照片电脑不弹盘符 | `054C:0D95` 当前绑定为 WinUSB 维护驱动而非系统大容量存储驱动 | 直接用 SD 读卡器拷片（最快）；或在 Windows 设备管理器找到该 USB 设备 → `更新驱动程序 -> 浏览我的电脑 -> 让我从列表中选取 -> USB 大容量存储设备` |

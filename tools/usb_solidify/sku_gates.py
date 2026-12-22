@@ -35,6 +35,21 @@ def compute_wbi_device_id(head4k: bytes) -> str:
         return hashlib.sha256(head4k[:512]).hexdigest()[:12]
     return hashlib.sha256(head4k[:4096]).hexdigest()[:12]
 
+
+def check_preload_conflict(preload: str, dmode: str = "") -> str:
+    """检测第三方 LD_PRELOAD / dmode=3p 插件残留（与五代热切抢占 GPU/VDF/输入易致按 C1 黑屏）。"""
+    pl = ",".join(x.strip() for x in preload.replace(",", "\n").splitlines() if x.strip() and not x.strip().startswith("#"))
+    dm = dmode.strip()
+    dm_p = dm.lower().endswith("p") or "preload" in dm.lower()
+    if not pl and not dm_p:
+        return ""
+    return (
+        f"检测到第三方插件注入 (preload={pl or '(空)'}, dmode={dm or '(空)'})，"
+        "不能与五代 ASTRA 共存于 im.elf（按 C1 热切极易黑屏）；"
+        "请先用原插件卸载（如 ZVE10-Plugin 在 SD 卡根目录放空文件 ZVP_UNINSTALL 开机一次，或运行原脚本 --uninstall）"
+        "使 /setting/mode/preload 为空且 dmode=3 后再刷入"
+    )
+
 PART_A15_BYTES = 314_572_800
 PART_A5_BYTES = 62_914_560
 TARGET_EFLAGS = 0x05000002
