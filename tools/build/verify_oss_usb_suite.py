@@ -35,8 +35,9 @@ GOLDEN_IMMUTABLES: dict[str, tuple[int, str]] = {
     "firmware/backup/nflasha15.bin": (314_572_800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
     "firmware/backup/nflasha7.bin": (8_388_608, "255061b81a88e4d1d058048a40215809aa8f13cbb02dcfbd7ffb69d776bd58af"),
     "firmware/backup/nflasha5.bin": (62_914_560, "aa584ec93b17f786e6ffbdfe732ce351a17d3219119f0c549741999eea4832e5"),
-    "build_out/appFwBoot_ramlive.so": (450_624, "b5d1413877d1e934a8f7af48aef835faed48133db273888caa1a94fb4c60a907"),
+    "build_out/appFwBoot_ramlive.so": (514_348, "f3326b8de849ba5deb5d4e3574a2699db22ab426f576318105ca4f2116190e10"),
 }
+EXPECT_WBI_DROPPED_A5_SHA = "2e78fd8a55186d1b28c688a96fee2a812d357bc40520408fc8cffea9389787e2"
 EXPECT_SHIM_A15_SHA = "f27687e2eb8354f0d9b845d01a814ad9a41030d6de9ac0db03868f04dcccc83f"
 
 checks: list[tuple[str, bool, str]] = []
@@ -74,7 +75,8 @@ def check_oss01_git_boundaries() -> None:
         "prebuilt/armv7/sha256sums.json",
         "manifests/gen5_byof_lock.json",
         *[f"prebuilt/armv7/{nm}" for nm in pb_paths],
-        "tools/flash/camtool/payload/luts/01_default_56.zplook",
+        "tools/flash/camtool/payload/luts/01_default_67.zplook",
+        "tools/flash/camtool/payload/luts/04_vlog_alchemy_11.zplook",
     ]
     must_ignore = [
         "firmware/backup/nflasha15.bin",
@@ -105,31 +107,49 @@ def check_oss01_git_boundaries() -> None:
 
 
 def check_oss02_pure_python_vault_and_bundle() -> None:
+    sys.path.insert(0, str(ROOT / "tools" / "flash"))
+    from usb_backup_jiritsu import run_self_check  # noqa: E402
     tmp_root = Path(tempfile.mkdtemp(prefix="_oss02_", dir=str(ROOT / "build_out")))
     try:
-        vault_dir, vmeta = seal_factory_vault(ROOT / "firmware" / "backup", vault_root=tmp_root)
+        bk_dir = ROOT / "firmware" / "backup"
+        shim_so = ROOT / "prebuilt" / "armv7" / "viewUnified4_astra.so"
+        vault_dir, vmeta = seal_factory_vault(bk_dir, vault_root=tmp_root)
         bundle_p, bmeta = synthesize_device_bundle(vault_dir, force_rebuild=True)
-        # 验证已固化镜像绝对不能通过 G-PURE 覆写或建立伪原厂金库
+        # H16: 验证外部用户 WBI_DROPPED (0x00*512 + a5[512:], sha256=2e78fd8a...) 备份/金库/Bundle 全通过且损坏头必拦截
+        drop_src = tmp_root / "drop_bk"
+        drop_src.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(bk_dir / "nflasha15.bin", drop_src / "nflasha15.bin")
+        ref_a5 = (bk_dir / "nflasha5.bin").read_bytes()
+        drop_a5 = b"\x00" * 512 + ref_a5[512:]
+        (drop_src / "nflasha5.bin").write_bytes(drop_a5)
+        drop_sha = hashlib.sha256(drop_a5).hexdigest()
+        sc_ok = not run_self_check({"nflasha5": (drop_src / "nflasha5.bin", len(drop_a5), drop_sha)})
+        dv_dir, dv_meta = seal_factory_vault(drop_src, vault_root=tmp_root)
+        db_p, db_meta = synthesize_device_bundle(dv_dir, force_rebuild=True)
+        bad_caught = 0
+        for bad_hdr in (b"WBI0" + b"\x00" * 508, b"\x00" * 4096):
+            bp = tmp_root / "bad_a5.bin"
+            bp.write_bytes(bad_hdr + ref_a5[len(bad_hdr):])
+            if run_self_check({"nflasha5": (bp, len(ref_a5), sha256_file(bp))}):
+                try:
+                    verify_factory_baseline(drop_src / "nflasha15.bin", bp, shim_so, check_dt_needed_scan=False)
+                except ValueError as exc:
+                    bad_caught += int("G-WBI" in str(exc))
         shim_rejected = False
         shim_img = ROOT / "build_out" / "nflasha15_v4shim.bin"
         if shim_img.is_file():
             try:
-                verify_factory_baseline(
-                    shim_img,
-                    ROOT / "firmware" / "backup" / "nflasha5.bin",
-                    ROOT / "prebuilt" / "armv7" / "viewUnified4_astra.so",
-                    check_dt_needed_scan=False,
-                )
+                verify_factory_baseline(shim_img, bk_dir / "nflasha5.bin", shim_so, check_dt_needed_scan=False)
             except ValueError as exc:
                 shim_rejected = "G-PURE" in str(exc)
         ok = (
             bmeta["orig_sha"] == GOLDEN_IMMUTABLES["firmware/backup/nflasha15.bin"][1]
-            and bmeta["shim_sha"] == EXPECT_SHIM_A15_SHA
-            and bmeta["page_count"] == 12
-            and bundle_p.stat().st_size == 98_880
-            and shim_rejected
+            and bmeta["shim_sha"] == EXPECT_SHIM_A15_SHA and db_meta["shim_sha"] == EXPECT_SHIM_A15_SHA
+            and bmeta["page_count"] == 12 and bundle_p.stat().st_size == 98_880 and db_p.stat().st_size == 98_880
+            and drop_sha == EXPECT_WBI_DROPPED_A5_SHA and sc_ok and dv_meta["sku_gate"]["wbi_mode"] == "WBI_DROPPED"
+            and bad_caught == 2 and shim_rejected
         )
-        rec("OSS02", ok, f"免 Zig 纯 Python 金库加锁 (vid={vmeta['vault_id']}) + 专属 Bundle 合成 (pages={bmeta['page_count']}, shim={bmeta['shim_sha'][:16]}..., 已固化防覆盖拦截={shim_rejected})")
+        rec("OSS02", ok, f"金库+Bundle合成 (WBI1 vid={vmeta['vault_id']}, WBI_DROPPED vid={dv_meta['vault_id']} sha={drop_sha[:12]}..., 损坏头拦截={bad_caught}/2, 防覆盖={shim_rejected})")
     finally:
         _rm_tree_ro(tmp_root)
 
@@ -197,7 +217,7 @@ def check_oss06_immutables_untouched() -> None:
         p = ROOT / rel
         if not p.is_file() or p.stat().st_size != exp_sz or sha256_file(p) != exp_sha:
             bad.append(rel)
-    rec("OSS06", not bad, f"原厂黄金母盘 (nflasha15/a7/a5) 与 H13 appFwBoot_ramlive.so (450,624 B) 100% 完好未改动 (异常={bad})")
+    rec("OSS06", not bad, f"原厂黄金母盘 (nflasha15/a7/a5) 与 H21 appFwBoot_ramlive.so (514,348 B) 100% 完好未改动 (异常={bad})")
 
 
 def check_oss07_legacy_locks_and_readme() -> None:

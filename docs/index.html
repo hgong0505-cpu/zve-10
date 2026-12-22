@@ -1144,14 +1144,14 @@ h1,h2,h3,h4{letter-spacing:-.015em}
           <div class="metric-sub" data-i18n="metric.1.sub">全盘仅 28 个 1KB 块（28 KiB 脏页）存在差异</div>
         </div>
         <div class="metric-card">
-          <div class="metric-value">78</div>
+          <div class="metric-value">100</div>
           <div class="metric-label" data-i18n="metric.2.label">款 · 硬件 3D LUT 胶片滤镜 + YAP 颗粒</div>
-          <div class="metric-sub" data-i18n="metric.2.sub">3 包按需流式加载：56 + 12 + 10 款，单条 2604 B</div>
+          <div class="metric-sub" data-i18n="metric.2.sub">4 包按需流式加载：67 + 12 + 10 + 11 款，单条 2604 B</div>
         </div>
         <div class="metric-card">
-          <div class="metric-value">64</div>
+          <div class="metric-value">70</div>
           <div class="metric-label" data-i18n="metric.3.label">模块 · 纯内存引导器 appFwBoot_ramlive.so</div>
-          <div class="metric-sub" data-i18n="metric.3.sub">450,624 B · ARMv7 Thumb-2 · GLIBC_2.4 · 零 /setting 写盘</div>
+          <div class="metric-sub" data-i18n="metric.3.sub">514,348 B · ARMv7 Thumb-2 · GLIBC_2.4 · 含 H10–H21 与 R80–R83</div>
         </div>
         <div class="metric-card">
           <div class="metric-value">0 B</div>
@@ -1451,9 +1451,9 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'metric.1.label': '5 × 256 KiB 差量写入 / 300 MiB 分区',
       'metric.1.sub': '全盘仅 28 个 1KB 块（28 KiB 脏页）存在差异',
       'metric.2.label': '款 · 硬件 3D LUT 胶片滤镜 + YAP 颗粒',
-      'metric.2.sub': '3 包按需流式加载：56 + 12 + 10 款，单条 2604 B',
+      'metric.2.sub': '4 包按需流式加载：67 + 12 + 10 + 11 款，单条 2604 B',
       'metric.3.label': '模块 · 纯内存引导器 appFwBoot_ramlive.so',
-      'metric.3.sub': '450,624 B · ARMv7 Thumb-2 · GLIBC_2.4 · 零 /setting 写盘',
+      'metric.3.sub': '514,348 B · ARMv7 Thumb-2 · GLIBC_2.4 · 含 H10–H21 与 R80–R83',
       'metric.4.label': 'WBI1 0x2C000 / /setting / libObj.so 零修改',
       'metric.4.sub': 'libObj.so 与 viewUnified2.so 保持 100% 原厂 SHA-256',
 
@@ -1589,9 +1589,9 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'metric.1.label': '5 × 256 KiB differential writes / 300 MiB partition',
       'metric.1.sub': 'Only 28 dirty 1KB blocks (28 KiB) differ across the full image',
       'metric.2.label': 'Hardware 3D LUT film looks + YAP grain',
-      'metric.2.sub': '3 packs streamed on demand: 56 + 12 + 10 looks, 2604 B each',
+      'metric.2.sub': '4 packs streamed on demand: 67 + 12 + 10 + 11 looks, 2604 B each',
       'metric.3.label': 'modules in pure-RAM booter appFwBoot_ramlive.so',
-      'metric.3.sub': '450,624 B · ARMv7 Thumb-2 · GLIBC_2.4 · zero /setting writes',
+      'metric.3.sub': '514,348 B · ARMv7 Thumb-2 · GLIBC_2.4 · H10–H21 & R80–R83',
       'metric.4.label': 'Zero changes to WBI1 0x2C000 / /setting / libObj.so',
       'metric.4.sub': 'libObj.so and viewUnified2.so keep 100% stock SHA-256',
 
@@ -1873,12 +1873,21 @@ h1,h2,h3,h4{letter-spacing:-.015em}
   var FEATURES = [
     {
       cat: 'core',
-      title: { zh: '免 Pico / 免 Zig 纯 USB 四步固化与对称还原（H9）', en: 'Pico-Free & Zig-Free Pure-USB Solidification & Restore (H9)' },
+      title: { zh: '免 Pico / 免 Zig 纯 USB 四步固化与对称还原（H9 / H16）', en: 'Pico-Free & Zig-Free Pure-USB Solidification & Restore (H9 / H16)' },
       desc: {
-        zh: '内置 8 件零专有字节 GPL-3.0 开源 ARMv7 预编译载荷：一根普通 USB-C 线通过 astra_usb.py 完成纯 Python BYOF 导入、O_DIRECT 防脑裂金库锁定、专属 12 页 AV4B0001 动态合成、6 级防撕裂固化（默认 c1_v4_idx=63 单按 C1 直达）与逆序 100% 原厂还原。',
-        en: 'Ships 8 zero-proprietary-byte GPL-3.0 ARMv7 binaries: a standard USB-C cable and astra_usb.py handle pure-Python BYOF import, O_DIRECT factory vault sealing, device-bound 12-page AV4B0001 synthesis, 6-rank tear-safe install (default c1_v4_idx=63 single-press C1) and 100% symmetric factory restore.'
+        zh: '内置 8 件零专有字节 GPL-3.0 开源 ARMv7 预编译载荷：一根普通 USB-C 线通过 astra_usb.py 完成纯 Python BYOF 导入、O_DIRECT 防脑裂金库锁定（兼容 WBI1 与 WBI_DROPPED/NORM 双基线）、专属 12 页 AV4B0001 动态合成、6 级防撕裂固化（默认 c1_v4_idx=63 单按 C1 直达）与逆序 100% 原厂还原。',
+        en: 'Ships 8 zero-proprietary-byte GPL-3.0 ARMv7 binaries: a standard USB-C cable and astra_usb.py handle pure-Python BYOF import, O_DIRECT factory vault sealing (supporting both WBI1 and WBI_DROPPED/NORM baselines), device-bound 12-page AV4B0001 synthesis, 6-rank tear-safe install (default c1_v4_idx=63 single-press C1) and 100% symmetric factory restore.'
       },
       modules: ['astra_usb.py', 'astra_usb_v4_tx.c', 'astra_odirect_dump.c', 'AGENTS.md']
+    },
+    {
+      cat: 'core',
+      title: { zh: '真实 STR 休眠关机与秒醒直留五代新菜单（H15 / H17v5 / H20 / H21）', en: 'True STR Power-Off Sleep & Instant Wake in Gen 5 (H15 / H17v5 / H20 / H21)' },
+      desc: {
+        zh: '释放四代 UPM 电源队列句柄根除 1967 断言，拨 OFF 真正进入 STR 断电休眠（重负载 RAW 写卡后 20s 握手防僵死）；再拨 ON 秒醒直留五代新菜单，完整桥接 InfraInput/InfraTp、egl*DMP 与 fbrm_sus/res，唤醒后按键、触控与 VDF 帧率零退化。',
+        en: 'Releases Gen 4 UPM queue handles to eliminate the line-1967 assert: switching OFF enters true low-power STR sleep (with a 20 s heavy-load RAW flush window), and switching ON wakes straight into Gen 5 with bridged InfraInput/InfraTp, egl*DMP and fbrm_sus/res for zero post-wake VDF slowdown.'
+      },
+      modules: ['r73_remocon.h', 'r24_g4rm.h', 'r37_ui60.h', 'wait.h', 'g4host_bridge_media.h']
     },
     {
       cat: 'core',
@@ -1918,12 +1927,30 @@ h1,h2,h3,h4{letter-spacing:-.015em}
     },
     {
       cat: 'imaging',
-      title: { zh: '78 款硬件 3D LUT 胶片滤镜 + YAP 颗粒', en: '78 Hardware 3D LUT Film Looks + YAP Grain' },
+      title: { zh: '100 款硬件 3D LUT 胶片滤镜 + YAP 颗粒', en: '100 Hardware 3D LUT Film Looks + YAP Grain' },
       desc: {
-        zh: 'LIRO 硬件 3D LUT + 24-Coef 矩阵，三层架构按需流式加载单条 2604 B；SD 卡 B:/ASTRA/luts 优先、/log/astra_g5/luts 兜底；3 包共 78 款（01_default_56 / 02_fuji_12 / 03_arri_10）。',
-        en: 'LIRO hardware 3D LUT + 24-coefficient matrix; three-layer architecture streams 2604 B per look on demand. Prefers SD B:/ASTRA/luts with /log/astra_g5/luts fallback; 3 packs totaling 78 looks (01_default_56 / 02_fuji_12 / 03_arri_10).'
+        zh: 'LIRO 硬件 3D LUT + 24-Coef 矩阵，三层架构按需流式加载单条 2604 B；SD 卡 B:/ASTRA/luts 优先、/log/astra_g5/luts 兜底；4 包共 100 款（01_default_67 / 02_fuji_12 / 03_arri_10 / 04_vlog_alchemy_11）。',
+        en: 'LIRO hardware 3D LUT + 24-coefficient matrix; three-layer architecture streams 2604 B per look on demand. Prefers SD B:/ASTRA/luts with /log/astra_g5/luts fallback; 4 packs totaling 100 looks (01_default_67 / 02_fuji_12 / 03_arri_10 / 04_vlog_alchemy_11).'
       },
-      modules: ['r72_lut.h', 'r72_lut_hw.h', 'r72_lut_blob.h', 'r70_sdcore.h']
+      modules: ['r72_lut.h', 'r72_lut_hw.h', 'r72_lut_blob.h', 'r72_lut_dec.h', 'r70_sdcore.h']
+    },
+    {
+      cat: 'imaging',
+      title: { zh: '真实机械快门 / EFCS 零漏拍 & 纯 RAW (.ARW) 录图回放（H18v6 / H19v2 / H20）', en: 'Real Mechanical Shutter / EFCS & Full-Spec RAW (.ARW) Capture/Playback (H18v6–H20)' },
+      desc: {
+        zh: '对齐 AV-CAM 0x4105/0x4099/0x40e3 硬件真值与释放优先自动落位，消除 0x4049 锁死漏拍；修复跨代 RawInfo 插槽对齐、libmp5 DMM 重映射与 ReadStillImage 容错回退，彻底根除 .ARW 回放卡死与「无法显示」。',
+        en: 'Aligns AV-CAM 0x4105/0x4099/0x40e3 hardware values with release-priority auto-seeding to eliminate missed shots; fixes cross-gen RawInfo slot layout, libmp5 DMM remapping and ReadStillImage fallback for instant, freeze-free .ARW playback and zoom.'
+      },
+      modules: ['r78_shutter.h', 'r21_tx.h', 'r26_stillrec.h', 'r24_mp5.h', 'r44_pb_sht.h']
+    },
+    {
+      cat: 'imaging',
+      title: { zh: 'AWB 优化 / RAW 位深 / 10 种监看还原 + 伪色 / 录像自动锁定（R80–R83）', en: 'AWB Tuning / RAW Bit-Depth / 10 Monitor LUTs + False Color / Rec Auto-Lock (R80–R83)' },
+      desc: {
+        zh: '衍生自 nolan2628/ZVE10-Plugin (GPL-3.0)：纯内存 AWB 白色/氛围优先级补丁与三档 RAW 位深（默认关闭防偏色）；10 种仅监看 Log/HLG/Cine 还原曲线与机背 LCD 曝光伪色；录像边沿自动锁定 AWB/AE 并侧车记录滤镜/元数据。',
+        en: 'Derived from nolan2628/ZVE10-Plugin (GPL-3.0): RAM-only AWB white/ambience priority patch & 3-mode RAW bit-depth (default off); 10 LCD-only Log/HLG/Cine monitor curves & exposure false color; record-edge auto AWB/AE lock with CSV/JSONL sidecar logs.'
+      },
+      modules: ['r80_avcam_patch.h', 'r82_monitor.h', 'r83_assist.h']
     },
     {
       cat: 'imaging',
@@ -1987,6 +2014,15 @@ h1,h2,h3,h4{letter-spacing:-.015em}
         en: 'Frame thresholds 9900/9901 µs plus a 16.67 ms phase-locked loop; fixes the signed tmout_ms=-1 infinite block with no input so static menus and extension pages refresh stably at 60 Hz.'
       },
       modules: ['r37_ui60.h']
+    },
+    {
+      cat: 'ux',
+      title: { zh: '菜单防跳格 + L 点跟手 + 回放 3× 平移 / 2× 双指缩放（H14 / H20 / H21）', en: 'Zero Menu Skipping + Spot:L Tracking + 3× Pan / 2× Pinch Zoom (H14 / H20 / H21)' },
+      desc: {
+        zh: '根治原生五代菜单方向键双缓冲跳格；L 点自由对焦降至 2px 零首帧延迟且支持边缘全屏拖拽；回放放大单指拖拽 3× 平移增益 + 双指捏合 (d_curr/d_orig)^2 2× 对称缩放灵敏度、低门限步进与按槽位多指坐标隔离。',
+        en: 'Eliminates native Gen 5 menu double-buffer frame skipping; lowers Spot:L live-view drag slop to 2 px with full-edge drag lock; adds 3× zoomed pan gain, symmetric (d_curr/d_orig)^2 2× pinch zoom sensitivity, tighter step thresholds and per-slot multi-touch isolation.'
+      },
+      modules: ['r37_ui60.h', 'r35.h', 'r75_touch_snd.h']
     },
     {
       cat: 'ux',
@@ -2198,7 +2234,7 @@ for p in list_ports.comports():
 
   var ACK = [
     { repo: 'nolan2628/ZVE10-Astra-Public', url: 'https://github.com/nolan2628/ZVE10-Astra-Public', desc: { zh: '（GPL-3.0）上游基础架构与初期跨代移植工程基线（含 camtool 上游）', en: '(GPL-3.0) Upstream architecture & initial cross-gen porting baseline (incl. camtool)' } },
-    { repo: 'nolan2628/ZVE10-Plugin', url: 'https://github.com/nolan2628/ZVE10-Plugin', desc: { zh: '（GPL-3.0）ZPLOOK01 胶片滤镜包、LIRO 硬件 3D LUT / 色彩矩阵钩子与 SHM、33 位点超采样与机背校色上游实现', en: '(GPL-3.0) Upstream ZPLOOK01 film look packs, LIRO 3D LUT/color hook & SHM, 33-site oversampling & LCD calibration' } },
+    { repo: 'nolan2628/ZVE10-Plugin', url: 'https://github.com/nolan2628/ZVE10-Plugin', desc: { zh: '（GPL-3.0）4 组 100 款 ZPLOOK01 胶片滤镜包、LIRO 硬件 3D LUT / 色彩矩阵钩子与 SHM、33 位点超采样、机背校色与 R80/R82/R83 监看伪色/AWB/锁定上游实现', en: '(GPL-3.0) Upstream 4-pack 100 ZPLOOK01 film looks, LIRO 3D LUT/color hook & SHM, 33-site oversampling, LCD calibration & R80/R82/R83 monitor/AWB/auto-lock' } },
     { repo: 'dino2048/zv-e10-toolkit', url: 'https://github.com/dino2048/zv-e10-toolkit', desc: { zh: '（MIT）Fastboot 协议、stage1/stage2 刷写与 Darwin 0x16 保活', en: '(MIT) Fastboot protocol, stage1/stage2 flashing & Darwin 0x16 keepalive' } },
     { repo: 'dino2048/ZV-E10-Mods', url: 'https://github.com/dino2048/ZV-E10-Mods', desc: { zh: '（GPL-3.0）ISO AUTO 最小快门速度（r74_minss）移植来源', en: '(GPL-3.0) Source of ISO AUTO minimum shutter speed port (r74_minss)' } },
     { repo: 'chocotan/zve10-qemu', url: 'https://github.com/chocotan/zve10-qemu', desc: { zh: 'QEMU -M zve10 机器模型与仿真环境', en: 'QEMU -M zve10 machine model & emulation environment' } },
@@ -2232,7 +2268,7 @@ EXPECTED = {
     "firmware/backup/nflasha15.bin": (314572800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
     "build_out/nflasha15_v4shim.bin": (314572800, "f27687e2eb8354f0d9b845d01a814ad9a41030d6de9ac0db03868f04dcccc83f"),
     "build_out/viewUnified4_astra.so": (20040, "3a0da95cd00803c2ac215759720c698d5759eb8df12dfede0e1f883d2dd0888d"),
-    "build_out/appFwBoot_ramlive.so": (446272, "b897e9951d240263265568c50b1dab6280644a4e2ce310a3aebae5137ee6ce4b"),
+    "build_out/appFwBoot_ramlive.so": (514348, "f3326b8de849ba5deb5d4e3574a2699db22ab426f576318105ca4f2116190e10"),
     "tools/flash/hardware/stage1.bin": (7636, "8573b5d1a1e18b0b71269d3f163f9fec56ecbbd9544693a5b73687968bab9f19"),
 }
 for rel, (exp_sz, exp_sha) in EXPECTED.items():
@@ -2268,7 +2304,7 @@ print("[OK] firmware/backup/nflasha5.bin WBI1 backup verified")
         en: 'Confirm battery charge and Gen 4 key binding, and optionally re-run the idempotent Gen 5 asset sync.'
       },
       criteria: [
-        { zh: '相机电池至少 2 格（≥ 50%）。', en: 'Camera battery at least 2 bars (≥ 50%).' },
+        { zh: '已安装 E 卡口镜头，机身切至四代「静止影像（拍照）」模式，电池至少 2 格（≥ 50%）。', en: 'E-mount lens attached, camera switched to Gen 4 Still Image (Photo) mode, and battery at least 2 bars (≥ 50%).' },
         { zh: '四代原厂菜单「自定义键（拍摄）」将 C1 设为「图片配置文件」（idx=51 ViewPictureProfileToInstance）；物理 Fn 固定走 idx=28 原生直通。', en: 'In the stock Gen 4 menu, set Custom Key (Shooting) → C1 to Picture Profile (idx=51 ViewPictureProfileToInstance); physical Fn always stays on idx=28 native passthrough.' },
         { zh: '可选：四代开机 USB 模式（054C:0D95）下运行 stage-booter 全部 [SKIP] 即确认 /log/astra_g5 一致。', en: 'Optional: run stage-booter in Gen 4 USB mode (054C:0D95); all [SKIP] lines confirm /log/astra_g5 is consistent.' }
       ],
@@ -2472,7 +2508,7 @@ finally:
       },
       criteria: [
         { zh: '5 条路径全部符合期望（见下方验收矩阵）。', en: 'All 5 paths meet expectations (see acceptance matrix below).' },
-        { zh: '测试单按 C1 进入五代时务必拔掉电脑 USB 数据线，避免被识别为调试救援态。', en: 'Always unplug the computer USB cable when testing single-C1 Gen 5 entry, so it is not treated as a debug rescue state.' }
+        { zh: '测试单按 C1 进入五代时务必装好镜头、拔掉电脑 USB 数据线，并确保开机处于四代「静止影像（拍照）」模式（切勿在四代视频/S&Q 模式下触发）。', en: 'When testing single-C1 Gen 5 entry, ensure a lens is attached, unplug the PC USB cable, and boot in Gen 4 Still Image (Photo) mode (do not trigger from Gen 4 Movie/S&Q).' }
       ],
       acceptance: true,
       commands: [
@@ -2898,8 +2934,8 @@ finally:
     leftTitle: { zh: '关键防踩坑铁律（AGENTS.md）', en: 'Critical Pitfall Guards (AGENTS.md)' },
     leftItems: [
       {
-        zh: '固件须为 Sony ZV-E10 官方 FW 2.03（30110_06.2026060501），电量 ≥ 50%，USB 设为「大容量存储」；开机插线前切勿按 Fn 或 C1（保持 MAPS_V4_HITS=0）。',
-        en: 'Requires Sony ZV-E10 official FW 2.03 (30110_06.2026060501), battery >= 50%, USB = Mass Storage; do NOT press Fn or C1 after power-on before plugging USB (keeps MAPS_V4_HITS=0).'
+        zh: '刷机前必须先安装 E 卡口镜头并切至四代「静止影像（拍照）」模式；固件须为官方 FW 2.03（30110_06.2026060501），电量 ≥ 50%，USB 设为「大容量存储」；开机插线前切勿按 Fn 或 C1（保持 MAPS_V4_HITS=0）。',
+        en: 'Attach an E-mount lens and switch to Gen 4 Still Image (Photo) mode before flashing; requires official FW 2.03 (30110_06.2026060501), battery >= 50%, USB = Mass Storage, and do NOT press Fn or C1 before USB (MAPS_V4_HITS=0).'
       },
       {
         zh: 'Windows 首次需用 Zadig（勾选 List All Devices）先后为阶段 1（054C:0D95）和 doctor 重枚举出的阶段 2（054C:0336）均绑定 WinUSB 驱动。',
@@ -2910,15 +2946,15 @@ finally:
         en: 'install / restore runs full O_DIRECT dumps and 300 MiB SHA-256 readback (~4-8 min): AI Agents must set command timeout >= 900 s and run only 1 USB process at a time.'
       },
       {
-        zh: '刷完看到 PASS 后：先拨相机 OFF 等 3 秒指示灯熄灭 → 拔掉 USB 线 → 拨 ON；首次在四代菜单将静止影像 C1 设为［阶段曝光中自拍定时］（--c1-idx 63）并开关机一次保存。',
-        en: 'After PASS: switch camera OFF and wait 3 s for LED off -> unplug USB -> switch ON; bind Gen 4 Custom Key C1 to Self-timer during Bracket (--c1-idx 63) and cycle OFF -> ON once.'
+        zh: '刷完看到 PASS 后：先拨相机 OFF 等 3 秒指示灯熄灭 → 拔掉 USB 线 → 拨 ON；首次将四代静止影像 C1 设为［阶段曝光中自拍定时］（--c1-idx 63）并开关机保存。日常开机务必装好镜头且在四代「拍照模式」下按 C1 进五代（勿在四代视频/S&Q 模式下触发）。',
+        en: 'After PASS: switch OFF and wait 3 s for LED off -> unplug USB -> switch ON; bind Gen 4 Still Image C1 to Self-timer during Bracket (--c1-idx 63) and cycle OFF -> ON. Always boot with a lens attached in Gen 4 Photo mode before pressing C1 (do not trigger from Gen 4 Movie/S&Q).'
       }
     ],
     rightTitle: { zh: '开箱即用零专有字节架构', en: 'Zero-Proprietary-Byte Out-of-the-Box Stack' },
     rightItems: [
       {
-        zh: 'prebuilt/armv7/ 已内置 8 件 GPL-3.0 开源预编译载荷（含 450,624 B appFwBoot_ramlive.so，合入 H10–H13 单按 C1 直达、触控零死区、回放放大零断触与零 IPC 风暴修复）及 78 款 .zplook 滤镜（源自 ZVE10-Plugin）。',
-        en: 'prebuilt/armv7/ ships 8 GPL-3.0 open-source ARMv7 binaries (including 450,624 B appFwBoot_ramlive.so with H10-H13 single-press C1, zero-deadzone touch, smooth playback pan & zero IPC storm fixes) plus 78 .zplook looks (from ZVE10-Plugin).'
+        zh: 'prebuilt/armv7/ 已内置 8 件 GPL-3.0 开源预编译载荷（含 appFwBoot_ramlive.so，合入 H10–H21 真 STR 休眠秒醒、机械快门/EFCS 零漏拍、RAW 录图回放、L 点跟手与 3× 平移 / 2× 缩放修复，以及 R80–R83 监看伪色与 AWB 拓展）及 4 包 100 款 .zplook 滤镜（源自 ZVE10-Plugin）。',
+        en: 'prebuilt/armv7/ ships 8 GPL-3.0 open-source ARMv7 binaries (including appFwBoot_ramlive.so with H10–H21 true STR wake, mechanical shutter/EFCS, full-spec RAW playback, Spot:L tracking & 3× pan / 2× pinch zoom plus R80–R83 monitor/AWB extensions) and 4 packs / 100 .zplook looks (from ZVE10-Plugin).'
       },
       {
         zh: '纯 Python import-gen5 离线转换用户合法自备的 ZV-1M2 官方固件解包目录，自动完成 SONAME / GNU Hash 符号隔离并本地合成中文字库 cn_wIcon.ttf。',
@@ -2941,7 +2977,7 @@ finally:
             '',
             '执行要求：',
             '1. 全程只允许使用顶层统一入口 `astra_usb.py`，严禁运行任何已硬锁的旧脚本或 `mount -o remount,rw /usr`。',
-            '2. 每一步涉及连接相机或写入前，先用简短清晰的话告诉我相机端该怎么操作（尤其是开机后不要按 Fn/C1、Windows 下 Zadig 需要绑定 054C:0D95 和 054C:0336 两个 WinUSB 驱动、刷完必须先拨 OFF 等 3 秒再拔线），等我确认后再执行命令。',
+            '2. 每一步涉及连接相机或写入前，先用简短清晰的话告诉我相机端该怎么操作（尤其是刷机前必须先安装好镜头、相机切到「静止影像（拍照）」模式且开机后不要按 Fn/C1、Windows 下 Zadig 需要绑定 054C:0D95 和 054C:0336 两个 WinUSB 驱动、刷完必须先拨 OFF 等 3 秒再拔线、开机在拍照模式下按 C1 进入新菜单），等我确认后再执行命令。',
             '3. `astra_usb.py backup / install / restore` 需要整盘 O_DIRECT 读写校验（耗时约 4~8 分钟），执行时必须将命令超时设为 15 分钟（900 秒）以上或后台等待完成，严禁中途超时强杀，且同一时刻只允许运行 1 个访问相机 USB 的进程。',
             '',
             '现在请先帮我运行 `astra_usb.py doctor --offline` 检查本机环境，然后询问我自备的 ZV-1M2 官方固件解包目录路径。'
@@ -2951,7 +2987,7 @@ finally:
             '',
             'Mandatory rules:',
             '1. Use ONLY the unified top-level CLI `astra_usb.py`. Never invoke any hard-locked legacy scripts or `mount -o remount,rw /usr`.',
-            '2. Before any step that touches the camera, briefly tell me what to do on the camera/PC first (do NOT press Fn/C1 after boot so MAPS_V4_HITS=0; bind Zadig WinUSB to BOTH 054C:0D95 and 054C:0336 on Windows; turn camera OFF and wait 3s for LED off before unplugging USB after PASS) and wait for my confirmation.',
+            '2. Before any step that touches the camera, briefly tell me what to do on the camera/PC first (attach an E-mount lens and switch to Gen 4 Still Image/Photo mode first; do NOT press Fn/C1 after boot so MAPS_V4_HITS=0; bind Zadig WinUSB to BOTH 054C:0D95 and 054C:0336 on Windows; turn camera OFF and wait 3s before unplugging USB after PASS; always boot in Photo mode before pressing C1) and wait for my confirmation.',
             '3. `astra_usb.py backup / install / restore` runs full O_DIRECT dumps and 300 MiB SHA-256 verification (4-8 min): always set command timeout >= 900s (15 min) or wait in background, and never run two USB processes concurrently.',
             '',
             'Start now by running `astra_usb.py doctor --offline` to check my local setup, then ask me for my unpacked ZV-1M2 official firmware directory path.'

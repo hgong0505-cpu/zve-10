@@ -1,8 +1,5 @@
-/*
- * astra_usb_v4_tx.c -- ZV-E10 免 Pico 纯 USB 只读挂载态 O_DIRECT 块级防撕裂固化与对称还原引擎
- *   1. 全程保持 /usr 为 ext2 ro 挂载, 只读校验 /dev/nflasha5 WBI1 魔数与 /proc/[pid]/maps;
- *   2. 以 O_RDONLY|O_DIRECT 绕过 WBI1 bdev 页缓存单遍扫描 300 MiB (76,800 页), 非基线镜像零写入拒绝;
- *   3. 按 6 级防撕裂顺序执行 4KB 对齐 O_RDWR|O_DIRECT 写入 + fsync + 逐页回读 + BLKFLSBUF + 整盘 O_DIRECT SHA-256 终审.
+/* astra_usb_v4_tx.c -- ZV-E10 免 Pico 纯 USB 只读挂载态 O_DIRECT 6 级防撕裂固化与对称还原引擎
+ * 全程保持 /usr ext2 ro 挂载，零写只读核验 WBI1 / WBI_DROPPED(NORM)、/proc/[pid]/maps 与 300 MiB O_DIRECT 哈希。
  */
 #define _GNU_SOURCE
 #include <sys/types.h>
@@ -137,10 +134,24 @@ static int load_bundle(const char *path, av4b_bundle_t *b) {
 
 static void check_system_gates(int *wbi_ok, int *usr_ro_ok, int *v4_map_hits) {
     *wbi_ok = 0; *usr_ro_ok = 0; *v4_map_hits = 0;
+    char bm[24] = "UNKNOWN"; const char *wbi_mode = "INVALID";
+    int bfd = open("/proc/udm/upm_bootmode", O_RDONLY);
+    if (bfd >= 0) {
+        ssize_t bn = read(bfd, bm, sizeof(bm) - 1u); close(bfd);
+        if (bn > 0) { bm[bn] = '\0'; bm[strcspn(bm, "\r\n")] = '\0'; }
+    }
     int wfd = open(ASTRA_WBI1_DEV, O_RDONLY);
     if (wfd >= 0) {
-        uint8_t h[4] = {0};
-        if (read(wfd, h, 4) == 4 && memcmp(h, "WBI1", 4) == 0) *wbi_ok = 1;
+        uint8_t h[AV4B_PAGE_SIZE];
+        if (pread_retry(wfd, h, sizeof(h), 0) == (ssize_t)sizeof(h)) {
+            if (memcmp(h, "WBI1", 4) == 0) { *wbi_ok = 1; wbi_mode = "WBI1"; }
+            else {
+                unsigned z = 0u, nz = 0u;
+                for (unsigned i = 0; i < 512u; i++) z |= h[i];
+                for (unsigned i = 512u; i < AV4B_PAGE_SIZE; i++) nz |= h[i];
+                if (z == 0u && nz != 0u && strncmp(bm, "NORM", 4) == 0) { *wbi_ok = 1; wbi_mode = "WBI_DROPPED"; }
+            }
+        }
         close(wfd);
     }
     FILE *mf = fopen("/proc/mounts", "r");
@@ -150,9 +161,7 @@ static void check_system_gates(int *wbi_ok, int *usr_ro_ok, int *v4_map_hits) {
             char *sv = NULL, *dev = strtok_r(line, " \t", &sv), *mnt = dev ? strtok_r(NULL, " \t", &sv) : NULL;
             char *fs = mnt ? strtok_r(NULL, " \t", &sv) : NULL, *opt = fs ? strtok_r(NULL, " \t", &sv) : NULL;
             if (mnt && strcmp(mnt, "/usr") == 0 && dev && strcmp(dev, ASTRA_USR_DEV) == 0 &&
-                fs && strcmp(fs, "ext2") == 0 && opt && (strcmp(opt, "ro") == 0 || strncmp(opt, "ro,", 3) == 0)) {
-                *usr_ro_ok = 1;
-            }
+                fs && strcmp(fs, "ext2") == 0 && opt && (strcmp(opt, "ro") == 0 || strncmp(opt, "ro,", 3) == 0)) *usr_ro_ok = 1;
         }
         fclose(mf);
     }
@@ -161,13 +170,9 @@ static void check_system_gates(int *wbi_ok, int *usr_ro_ok, int *v4_map_hits) {
         struct dirent *de;
         while ((de = readdir(dp)) != NULL) {
             if (de->d_name[0] < '1' || de->d_name[0] > '9') continue;
-            char mp[64], ln[384];
-            snprintf(mp, sizeof(mp), "/proc/%s/maps", de->d_name);
-            FILE *pf = fopen(mp, "r");
-            if (!pf) continue;
-            while (fgets(ln, sizeof(ln), pf)) {
-                if (strstr(ln, "viewUnified4") != NULL) { (*v4_map_hits)++; break; }
-            }
+            char mp[64], ln[384]; snprintf(mp, sizeof(mp), "/proc/%s/maps", de->d_name);
+            FILE *pf = fopen(mp, "r"); if (!pf) continue;
+            while (fgets(ln, sizeof(ln), pf)) if (strstr(ln, "viewUnified4") != NULL) { (*v4_map_hits)++; break; }
             fclose(pf);
         }
         closedir(dp);
@@ -177,7 +182,7 @@ static void check_system_gates(int *wbi_ok, int *usr_ro_ok, int *v4_map_hits) {
         unsigned long long fk = ((unsigned long long)sv.f_bavail * (unsigned long long)sv.f_frsize) / 1024ULL;
         printf("FS_LOG_FREE_KB=%llu\nFS_LOG_RO=%d\n", fk, (sv.f_flag & ST_RDONLY) ? 1 : 0);
     }
-    printf("WBI1_OK=%d\nUSR_MOUNT_RO=%d\nMAPS_V4_HITS=%d\n", *wbi_ok, *usr_ro_ok, *v4_map_hits);
+    printf("WBI1_OK=%d\nWBI_MODE=%s\nUPM_BOOTMODE=%s\nUSR_MOUNT_RO=%d\nMAPS_V4_HITS=%d\n", *wbi_ok, wbi_mode, bm, *usr_ro_ok, *v4_map_hits);
 }
 
 static int scan_odirect_state(const av4b_bundle_t *b, char actual_hex[65]) {

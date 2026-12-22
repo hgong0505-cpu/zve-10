@@ -105,9 +105,8 @@ static uintptr_t rl_r20_hook_liro_rx_dispatch(void *msg_buf)
     if (cmd == 0x1006u) {
         return rl_r26_dispatch_1006(msg_buf, g_rl_r20_orig_liro_rx);
     }
-    if (cmd == 0x1001u || cmd == 0x1002u || cmd == 0x1007u) {
-        rl_r40_snd_on_liro_pkt(src, cmd);
-    }
+    if (cmd == 0x1007u || cmd == 0x202eu) rl_r78_on_liro_cap_ev(cmd);
+    if (cmd == 0x1001u || cmd == 0x1002u || cmd == 0x1007u) rl_r40_snd_on_liro_pkt(src, cmd);
 
     if (cmd == 0x2053u) rl_r78_on_liro_lens_pkt(src, cmd);
     if (cmd == 0x1007u || cmd == 0x202eu || cmd == 0x2053u ||

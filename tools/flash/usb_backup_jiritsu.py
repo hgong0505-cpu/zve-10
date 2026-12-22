@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""纯 USB Jiritsu 通道零磨损 O_DIRECT 分区备份与防脑裂自检脚本。
-
-判据（本脚本证明什么）：
-  1. 通过上传至 /tmp/jiritsu/ram 的只读载荷 astra_odirect_dump 以 O_RDONLY|O_DIRECT
-     (4KB 对齐) 直通 muminblk 物理 NAND 分片采集并执行整盘 O_DIRECT SHA-256 终审，
-     彻底消除 WARMBOOT 下 WBI1 bdev 页缓存 (s_sbh Page 0) 遮蔽导致的脑裂备份隐患；
-  2. 离线自检除校验长度、SHA-256、WBI1/ext2 魔数外，对 ext2 镜像执行超级块、GDT 与全组
-     块/inode 位图空闲计数的交叉一致性核验，并提供 --self-test 离线脑裂故障注入验证。
+"""纯 USB Jiritsu 通道零磨损 O_DIRECT 分区备份与防脑裂自检脚本：
+  1. 经 /tmp/jiritsu/ram 运行只读 astra_odirect_dump (O_RDONLY|O_DIRECT) 绕过 WBI1 Page 0 缓存遮蔽；
+  2. 校验长度、SHA-256、WBI1 / WBI_DROPPED (0x00*512+0x200快照流) 白名单及 ext2 超级块/位图防脑裂闭合。
 """
 from __future__ import annotations
 
@@ -31,13 +26,7 @@ import cam  # noqa: E402
 from ext2_read import Ext2Reader  # noqa: E402
 
 DEFAULT_PARTS = [
-    "nflasha2",   # 20 MB /setting
-    "nflasha3",   # 48 MB /system (内核/initrd)
-    "nflasha4",   # 12 MB MPR Flash Backup
-    "nflasha5",   # 60 MB WBI1 暖启动
-    "nflasha6",   # 16 MB /tmp/jiritsu
-    "nflasha7",   #  8 MB / rootfs ext2
-    "nflasha15",  # 300 MB /usr ext2
+    "nflasha2", "nflasha3", "nflasha4", "nflasha5", "nflasha6", "nflasha7", "nflasha15",
 ]
 MUTABLE_PARTS = {"nflasha2", "nflasha6"}
 RAM_MNT = "/tmp/jiritsu/ram"
@@ -195,23 +184,27 @@ def backup_partition(name: str, total_bytes: int, chunk_mb: int, out_dir: Path) 
     return out_path, local_sha
 
 
+def classify_wbi_head(head4k: bytes) -> tuple[bool, str]:
+    """校验 nflasha5 前 4KB：仅放行标准 WBI1 或首 512B 全零且 0x200..0xfff 含快照流的 WBI_DROPPED。"""
+    if len(head4k) >= 4096 and head4k[:4] == b"WBI1":
+        return True, "WBI1"
+    if len(head4k) >= 4096 and head4k[:512] == b"\x00" * 512 and any(head4k[0x200:0x1000]):
+        return True, "WBI_DROPPED"
+    return False, f"BAD_WBI_HEAD:{head4k[:8].hex()}"
+
 def run_self_check(saved: dict[str, tuple[Path, int, str]]) -> list[str]:
-    """内置自检：核验文件长度、SHA-256、WBI1 头及 ext2 超级块/GDT/全组位图防脑裂闭合。"""
     failures: list[str] = []
     for idx, (name, (path, expect_sz, expect_sha)) in enumerate(saved.items(), 1):
         if not path.is_file() or path.stat().st_size != expect_sz:
-            failures.append(f"F{idx:02d}_SIZE:{name}")
-            continue
+            failures.append(f"F{idx:02d}_SIZE:{name}"); continue
         if sha256_bytes_or_file(path) != expect_sha:
             failures.append(f"F{idx:02d}_SHA:{name}")
         if name == "nflasha5":
-            head = path.open("rb").read(512)
-            if head[:4] != b"WBI1":
-                failures.append(f"F{idx:02d}_WBI1_MAGIC:{head[:4]!r}")
+            ok_w5, msg_w5 = classify_wbi_head(path.open("rb").read(4096))
+            if not ok_w5: failures.append(f"F{idx:02d}_WBI1_MAGIC:{msg_w5}")
         if name in ("nflasha7", "nflasha15"):
             ok_e2, msg_e2 = verify_ext2_sb_bitmaps(path)
-            if not ok_e2:
-                failures.append(f"F{idx:02d}_EXT2_{name}:{msg_e2}")
+            if not ok_e2: failures.append(f"F{idx:02d}_EXT2_{name}:{msg_e2}")
     return failures
 
 
@@ -248,7 +241,15 @@ def cmd_offline_self_test() -> int:
             tmp_sb.unlink(missing_ok=True)
     else:
         fails.append("JB04_INPUT_MISSING")
-    print("FAIL | " + ", ".join(fails) if fails else "PASS | JB01..JB04 O_DIRECT 备份器与防脑裂离线自检全通过")
+    a5_p = BACKUP_DIR / "nflasha5.bin"
+    if a5_p.is_file():
+        h4k = a5_p.open("rb").read(4096)
+        ok_w5 = (classify_wbi_head(h4k) == (True, "WBI1") and classify_wbi_head(b"\x00" * 512 + h4k[512:]) == (True, "WBI_DROPPED")
+                 and not classify_wbi_head(b"\x00" * 4096)[0] and not classify_wbi_head(b"WBI0" + h4k[4:])[0])
+        print(f"  [{'OK' if ok_w5 else 'FAIL'}] JB05: WBI1 / WBI_DROPPED 白名单与损坏头拦截核验")
+        if not ok_w5:
+            fails.append("JB05_WBI_GATE")
+    print("FAIL | " + ", ".join(fails) if fails else "PASS | JB01..JB05 O_DIRECT 备份器与防脑裂离线自检全通过")
     return 1 if fails else 0
 
 

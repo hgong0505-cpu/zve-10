@@ -4,15 +4,13 @@
 /*
  * SPDX-License-Identifier: GPL-3.0-only
  * Derived from nolan2628/ZVE10-Plugin (GPL-3.0): https://github.com/nolan2628/ZVE10-Plugin
- * astra_ramlive_r40_cal.h —— R72 纯 RAM 机背屏幕实时校色优化版 (同步 ZVE10-Plugin 0f9524b / a0471cf)
+ * astra_ramlive_r40_cal.h —— R82 纯 RAM 机背屏幕校色 (@老陈) + 10 曲线监看还原 + 仅监看伪色统一管线
  *
  * 这段代码证明什么：
- *   1. 通过 /dev/mem 只读备份 ZV-E10 VPH PanelOut Slot0 (MTX=0x044be732+0x2a, LUT=0x044c0eec)
- *      与 av-cam.bin .data 段 16 对单位矩阵源模板，先行更新 Slot0 并置位 DIRTY_SLOT(0x0441bb6c)=0 /
- *      DIRTY_FLAG(0x0441bb68)=1，再按 memcmp 去重同步 16 组源模板，缩短与 VPH 主循环的竞态窗口；
- *   2. 新增 80ms settle_due_ms 单次短延迟写补刷机制与 (mtx_a[9] + lut_ch[0][1]) 双特征校验，防止 VPH
- *      并发清脏标记吞触发，且仅调节对比度/Gamma 时绝不漏检；负对比度引入 4v(1-v) 端区保护包络防黑位起雾；
- *   3. 全程零写入 /setting 与 /usr，零外部 libm 符号依赖，仅作用于机背 LCD，不影响成片与 HDMI。
+ *   1. 升级预设 2 为社区高口碑「@老陈」校色曲线并补齐 RGB 增益亮度归一化 (avg_gain/luma_norm)；
+ *   2. 融合 r82_monitor 10 种仅监看 Log/HLG/Cine 还原 (#141 不抬黑) 与曝光辅助伪色 (#119 +64 标尺/点 0 原厂黑)，
+ *      按 UserCal * MonitorGamut * OrigMtxA 统一写入 VPH Slot0 与 16 源模板；
+ *   3. 合入上游 #70 (a9ab2da) 冷启动三段补刷 (+1.2s / +3.0s / +6.0s) 与 80ms 短稳态补刷，根治开机被 VPH 晚初始化覆盖。
  */
 
 #ifdef ZVE10_RAMLIVE
@@ -20,28 +18,29 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#include "astra_ramlive_r82_monitor.h"
 
 enum {
-    RL_R40_CAL_OFF    = 0,
-    RL_R40_CAL_D65    = 1,
-    RL_R40_CAL_P3     = 2,
-    RL_R40_CAL_COOL   = 3,
-    RL_R40_CAL_HICON  = 4,
-    RL_R40_CAL_LOWSAT = 5,
-    RL_R40_CAL_COUNT  = 6
+    RL_R40_CAL_OFF     = 0,
+    RL_R40_CAL_D65     = 1,
+    RL_R40_CAL_LAOCHEN = 2,
+    RL_R40_CAL_COOL    = 3,
+    RL_R40_CAL_HICON   = 4,
+    RL_R40_CAL_LOWSAT  = 5,
+    RL_R40_CAL_COUNT   = 6
 };
 
-typedef struct { int8_t temp, tint, sat, contrast, gamma; } rl_r40_cal_prm_t;
+typedef struct { int8_t temp, tint, sat, contrast, gamma, gain_r, gain_g, gain_b; } rl_r40_cal_prm_t;
 typedef struct { uint16_t mtx_a[9]; uint16_t lut_ch[3][33]; } rl_r40_cal_hw_t;
 typedef struct { uint32_t mtx_pa, lut_pa; } rl_r40_vph_pair_t;
 
 static const rl_r40_cal_prm_t g_rl_r40_cal_presets[RL_R40_CAL_COUNT] = {
-    {  0, 0,   0,  0, 0 }, /* 0: 原厂默认 */
-    {  6, 2,   0,  2, 0 }, /* 1: D65 标准 */
-    { 10, 3,   5,  4, 4 }, /* 2: 苹果 P3  */
-    { -8, 0,   4,  6, 2 }, /* 3: 冷白监看 */
-    {  2, 0,   6, 12, 5 }, /* 4: 户外高对比 */
-    {  0, 0, -14,  2, 0 }, /* 5: 低饱和   */
+    {  0,  0,   0,  0,   0, 0, 0, 0 }, /* 0: 原厂默认 */
+    {  6,  2,   0,  2,   0, 0, 0, 0 }, /* 1: D65 标准 */
+    { -1, -3,  -3, -2, -15, 0, 1, 0 }, /* 2: @老陈    */
+    { -8,  0,   4,  6,   2, 0, 0, 0 }, /* 3: 冷白监看 */
+    {  2,  0,   6, 12,   5, 0, 0, 0 }, /* 4: 户外高对比 */
+    {  0,  0, -14,  2,   0, 0, 0, 0 }, /* 5: 低饱和   */
 };
 
 static const rl_r40_vph_pair_t g_rl_r40_vph_srcs[16] = {
@@ -51,99 +50,86 @@ static const rl_r40_vph_pair_t g_rl_r40_vph_srcs[16] = {
     {0x044C062Au,0x044C09EAu}, {0x044C069Au,0x044C0AEAu}, {0x044C070Au,0x044C0BEAu}, {0x044C077Au,0x044C0CEAu},
 };
 
-static volatile uint32_t g_rl_r40_cal_preset    = RL_R40_CAL_OFF;
-static volatile int32_t  g_rl_r40_cal_temp      = 0;
-static volatile int32_t  g_rl_r40_cal_rc        = 0;
-static volatile uint32_t g_rl_r40_settle_pend   = 0u;
-static volatile uint64_t g_rl_r40_settle_due_ms = 0ULL;
-static int               g_rl_r40_cal_cap       = 0;
-static int               g_rl_r40_src_probed    = 0;
-static int               g_rl_r40_was_active    = 0;
-static int               g_rl_r40_src_patched   = 0;
+static volatile uint32_t g_rl_r40_cal_preset     = RL_R40_CAL_OFF;
+static volatile int32_t  g_rl_r40_cal_temp       = 0;
+static volatile int32_t  g_rl_r40_cal_rc         = 0;
+static volatile uint32_t g_rl_r40_settle_pend    = 0u;
+static volatile uint64_t g_rl_r40_settle_due_ms  = 0ULL;
+static volatile uint32_t g_rl_r40_boot_stage     = 0u; /* #70 冷启动三段补刷: 1->2->3->0 */
+static volatile uint64_t g_rl_r40_boot_due_ms    = 0ULL;
+static int               g_rl_r40_cal_cap        = 0;
+static int               g_rl_r40_src_probed     = 0;
+static int               g_rl_r40_was_active     = 0;
+static int               g_rl_r40_src_patched    = 0;
 static uint8_t           g_rl_r40_src_ok[16];
-static rl_r40_cal_hw_t   g_rl_r40_slot0_orig;
-static rl_r40_cal_hw_t   g_rl_r40_slot0_exp;
-static rl_r40_cal_hw_t   g_rl_r40_src_orig[16];
-static rl_r40_cal_hw_t   g_rl_r40_src_exp[16];
+static rl_r40_cal_hw_t   g_rl_r40_slot0_orig, g_rl_r40_slot0_exp;
+static rl_r40_cal_hw_t   g_rl_r40_src_orig[16], g_rl_r40_src_exp[16];
 
 static inline int32_t rl_r40_clamp_p(int32_t v) { return v < -30 ? -30 : (v > 30 ? 30 : v); }
-static inline int32_t rl_r40_round(double v) { return (v >= 0.0) ? (int32_t)(v + 0.5) : (int32_t)(v - 0.5); }
+static inline int32_t rl_r40_round(double v) { return rl_r82_rnd(v); }
+static inline double  rl_r40_exp(double x) { return rl_r82_exp(x); }
+static inline double  rl_r40_pow(double b, double e) { return rl_r82_pow(b, e); }
 
-static double rl_r40_exp(double x)
+static void rl_r40_build_cal_hw(const rl_r40_cal_hw_t *base, rl_r40_cal_prm_t p,
+                                uint32_t mon_lut, uint32_t fc_on, rl_r40_cal_hw_t *out)
 {
-    const double ln2 = 0.69314718055994530942;
-    if (x < -20.0) return 0.0;
-    if (x > 20.0) x = 20.0;
-    int32_t k = rl_r40_round(x / ln2);
-    double r = x - (double)k * ln2, term = 1.0, sum = 1.0;
-    for (int n = 1; n <= 12; ++n) { term *= r / (double)n; sum += term; }
-    while (k > 0) { sum *= 2.0; k--; }
-    while (k < 0) { sum *= 0.5; k++; }
-    return sum;
-}
+    if (fc_on) {
+        rl_r82_build_falsecolor(base->lut_ch, mon_lut, out->mtx_a, out->lut_ch);
+        return;
+    }
+    int ma = (mon_lut > RL_R82_MON_OFF && mon_lut < RL_R82_MON_COUNT);
+    int all_z = (!p.temp && !p.tint && !p.sat && !p.contrast && !p.gamma && !p.gain_r && !p.gain_g && !p.gain_b);
+    if (all_z && !ma) { *out = *base; return; }
 
-static double rl_r40_pow(double base, double ex)
-{
-    const double ln2 = 0.69314718055994530942;
-    if (base <= 0.0) return 0.0;
-    if (base == 1.0 || ex == 0.0) return 1.0;
-    int32_t e = 0;
-    while (base >= 1.4142135623730951) { base *= 0.5; e++; }
-    while (base <  0.7071067811865475) { base *= 2.0; e--; }
-    double u = (base - 1.0) / (base + 1.0), u2 = u * u, p = u, s = 0.0;
-    for (int n = 1; n <= 15; n += 2) { s += p / (double)n; p *= u2; }
-    return rl_r40_exp(ex * (2.0 * s + (double)e * ln2));
-}
-
-static void rl_r40_build_cal_hw(const rl_r40_cal_hw_t *base, rl_r40_cal_prm_t p, rl_r40_cal_hw_t *out)
-{
-    if (!p.temp && !p.tint && !p.sat && !p.contrast && !p.gamma) { *out = *base; return; }
-    double g_exp = rl_r40_pow(2.0, -(double)p.gamma * 0.015);
+    double g_exp = (!all_z && p.gamma) ? rl_r40_pow(2.0, -(double)p.gamma * 0.015) : 1.0;
     double ck = (double)p.contrast * 0.035;
-    for (uint32_t ch = 0u; ch < 3u; ++ch) {
-        uint16_t prev_q = 0u;
-        for (uint32_t i = 0u; i < 33u; ++i) {
-            double x = (double)(base->lut_ch[ch][i] & 2047u) / 2047.0;
-            if (x < 0.0) x = 0.0; else if (x > 1.0) x = 1.0;
-            double y = rl_r40_pow(x, g_exp);
-            if (ck > 0.0) {
-                y += ck * 4.0 * y * (1.0 - y) * (y - 0.5);
-            } else if (ck < 0.0) {
-                double s_cv = y * y * (3.0 - 2.0 * y);
-                y += (s_cv - y) * (4.0 * y * (1.0 - y)) * ck * 1.4;
+    if (!ma && !p.gamma && !p.contrast) {
+        memcpy(out->lut_ch, base->lut_ch, sizeof(out->lut_ch));
+    } else {
+        for (uint32_t ch = 0u; ch < 3u; ++ch) {
+            uint16_t prev_q = 0u;
+            for (uint32_t i = 0u; i < 33u; ++i) {
+                double u = (double)i / 32.0;
+                if (ma) u = rl_r82_mon_picture(mon_lut, u);
+                double y = ma ? rl_r82_sample_lut(base->lut_ch[ch], u) : rl_r82_c01((double)(base->lut_ch[ch][i] & 2047u) / 2047.0);
+                if (!all_z) {
+                    if (p.gamma) y = rl_r40_pow(y, g_exp);
+                    if (ck > 0.0)      y += ck * 4.0 * y * (1.0 - y) * (y - 0.5);
+                    else if (ck < 0.0) { double bl = -(double)p.contrast / 45.0; y = y * (1.0 - bl) + 0.5 * bl; }
+                }
+                int32_t q = rl_r40_round(rl_r82_c01(y) * 2047.0);
+                uint16_t uq = (uint16_t)(q < 0 ? 0 : (q > 2047 ? 2047 : q));
+                if (i > 0u && uq < prev_q) uq = prev_q;
+                out->lut_ch[ch][i] = prev_q = uq;
             }
-            if (y < 0.0) y = 0.0; else if (y > 1.0) y = 1.0;
-            int32_t q = rl_r40_round(y * 2047.0);
-            uint16_t uq = (uint16_t)(q < 0 ? 0 : (q > 2047 ? 2047 : q));
-            if (i > 0u && uq < prev_q) uq = prev_q;
-            out->lut_ch[ch][i] = uq;
-            prev_q = uq;
         }
     }
-    double wr = 1.0 + (double)p.temp * 0.011 + (double)p.tint * 0.004;
-    double wg = 1.0 - (double)p.tint * 0.010;
-    double wb = 1.0 - (double)p.temp * 0.011 + (double)p.tint * 0.004;
-    if (wr < 0.25) wr = 0.25; if (wg < 0.25) wg = 0.25; if (wb < 0.25) wb = 0.25;
-    double ln = 0.299 * wr + 0.587 * wg + 0.114 * wb;
-    if (ln > 0.01) { wr /= ln; wg /= ln; wb /= ln; }
-    double sat = 1.0 + (double)p.sat * 0.025;
-    const double lw[3] = {0.299, 0.587, 0.114}, gn[3] = {wr, wg, wb};
-    double ur[3][3], or_m[3][3];
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 3; ++c) {
-            ur[r][c] = gn[r] * ((1.0 - sat) * lw[c] + (r == c ? sat : 0.0));
-            uint16_t raw = base->mtx_a[c * 3 + r] & 0x7FFu;
-            int32_t sv = (raw & 0x400u) ? ((int32_t)raw - 2048) : (int32_t)raw;
-            or_m[r][c] = (double)sv / 512.0;
-        }
+
+    double ur[3][3], mm[3][3], cm[3][3], om[3][3];
+    if (all_z) {
+        for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c) ur[r][c] = (r == c) ? 1.0 : 0.0;
+    } else {
+        double gr = 1.0 + (double)p.gain_r * 0.012, gg = 1.0 + (double)p.gain_g * 0.012, gb = 1.0 + (double)p.gain_b * 0.012;
+        double wr = gr * (1.0 + (double)p.temp * 0.011 + (double)p.tint * 0.004);
+        double wg = gg * (1.0 - (double)p.tint * 0.010);
+        double wb = gb * (1.0 - (double)p.temp * 0.011 + (double)p.tint * 0.004);
+        if (wr < 0.25) wr = 0.25; if (wg < 0.25) wg = 0.25; if (wb < 0.25) wb = 0.25;
+        double ln = 0.299 * wr + 0.587 * wg + 0.114 * wb, ag = 0.299 * gr + 0.587 * gg + 0.114 * gb;
+        if (ln > 0.01) { double cr = ag / ln; wr *= cr; wg *= cr; wb *= cr; }
+        double sat = 1.0 + (double)p.sat * 0.025;
+        const double lw[3] = {0.299, 0.587, 0.114}, gn[3] = {wr, wg, wb};
+        for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c) ur[r][c] = gn[r] * ((1.0 - sat) * lw[c] + (r == c ? sat : 0.0));
     }
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 3; ++c) {
-            double acc = ur[r][0] * or_m[0][c] + ur[r][1] * or_m[1][c] + ur[r][2] * or_m[2][c];
-            int32_t q = rl_r40_round(acc * 512.0);
-            if (q < -1024) q = -1024; else if (q > 1023) q = 1023;
-            out->mtx_a[c * 3 + r] = (uint16_t)((uint32_t)q & 0x7FFu);
-        }
+    rl_r82_get_gamut_mtx(ma ? mon_lut : RL_R82_MON_OFF, mm);
+    for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c) {
+        cm[r][c] = ur[r][0]*mm[0][c] + ur[r][1]*mm[1][c] + ur[r][2]*mm[2][c];
+        uint16_t raw = base->mtx_a[c * 3 + r] & 0x7FFu;
+        om[r][c] = (double)((raw & 0x400u) ? ((int32_t)raw - 2048) : (int32_t)raw) / 512.0;
+    }
+    for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c) {
+        double acc = cm[r][0]*om[0][c] + cm[r][1]*om[1][c] + cm[r][2]*om[2][c];
+        int32_t q = rl_r40_round(acc * 512.0);
+        out->mtx_a[c * 3 + r] = (uint16_t)((uint32_t)(q < -1024 ? -1024 : (q > 1023 ? 1023 : q)) & 0x7FFu);
     }
 }
 
@@ -192,11 +178,23 @@ static int rl_r40_cal_ensure_factory(void)
     return 0;
 }
 
+static inline void rl_r40_on_str_wake(void) { g_rl_r40_was_active = 0; g_rl_r40_src_patched = 0; }
+
+static inline int rl_r40_any_vph_active(void)
+{
+    return (__atomic_load_n(&g_rl_r40_cal_preset, __ATOMIC_ACQUIRE) != RL_R40_CAL_OFF ||
+            __atomic_load_n(&g_rl_r40_cal_temp, __ATOMIC_ACQUIRE) != 0 ||
+            __atomic_load_n(&g_rl_r82_mon_lut, __ATOMIC_ACQUIRE) != RL_R82_MON_OFF ||
+            __atomic_load_n(&g_rl_r82_false_color, __ATOMIC_ACQUIRE) != 0u) ? 1 : 0;
+}
+
 static int rl_r40_cal_apply_now(void)
 {
     uint32_t idx = __atomic_load_n(&g_rl_r40_cal_preset, __ATOMIC_ACQUIRE);
     int32_t  t_adj = __atomic_load_n(&g_rl_r40_cal_temp, __ATOMIC_ACQUIRE);
-    int active = (idx != RL_R40_CAL_OFF || t_adj != 0);
+    uint32_t mlut = __atomic_load_n(&g_rl_r82_mon_lut, __ATOMIC_ACQUIRE) % RL_R82_MON_COUNT;
+    uint32_t fc = __atomic_load_n(&g_rl_r82_false_color, __ATOMIC_ACQUIRE) ? 1u : 0u;
+    int active = (idx != RL_R40_CAL_OFF || t_adj != 0 || mlut != RL_R82_MON_OFF || fc != 0u);
     if (!active && !g_rl_r40_was_active) return 0;
     int rc = rl_r40_cal_ensure_factory();
     if (rc != 0) { __atomic_store_n(&g_rl_r40_cal_rc, rc, __ATOMIC_RELEASE); return rc; }
@@ -207,38 +205,39 @@ static int rl_r40_cal_apply_now(void)
     uint32_t sel = 16u;
     (void)rl_r38_phys_rw(0x0441FD50u, &sel, 4u, 0);
     const rl_r40_cal_hw_t *base = (sel < 16u && g_rl_r40_src_ok[sel]) ? &g_rl_r40_src_orig[sel] : &g_rl_r40_slot0_orig;
-    if (active) rl_r40_build_cal_hw(base, p, &g_rl_r40_slot0_exp);
+    if (active) rl_r40_build_cal_hw(base, p, mlut, fc, &g_rl_r40_slot0_exp);
     else        g_rl_r40_slot0_exp = *base;
 
-    /* 1. 先更新 Slot0 并触发脏标记，缩短与 VPH 主循环的竞态窗口 */
     rc = rl_r40_trigger_slot0(&g_rl_r40_slot0_exp);
-
-    /* 2. 再按 memcmp 去重同步 16 组源模板 */
     uint32_t ok_src = 0u;
     for (uint32_t i = 0u; i < 16u; ++i) {
         if (!g_rl_r40_src_ok[i]) continue;
         rl_r40_cal_hw_t pay;
-        if (active) rl_r40_build_cal_hw(&g_rl_r40_src_orig[i], p, &pay);
+        if (active) rl_r40_build_cal_hw(&g_rl_r40_src_orig[i], p, mlut, fc, &pay);
         else        pay = g_rl_r40_src_orig[i];
         if (g_rl_r40_was_active && g_rl_r40_src_patched == active &&
-            memcmp(&g_rl_r40_src_exp[i], &pay, sizeof(pay)) == 0) {
-            ok_src++;
-            continue;
-        }
+            memcmp(&g_rl_r40_src_exp[i], &pay, sizeof(pay)) == 0) { ok_src++; continue; }
         if (rl_r40_cal_rw_at(g_rl_r40_vph_srcs[i].mtx_pa, g_rl_r40_vph_srcs[i].lut_pa, &pay, 1) == 0) {
-            g_rl_r40_src_exp[i] = pay;
-            ok_src++;
+            g_rl_r40_src_exp[i] = pay; ok_src++;
         }
     }
     g_rl_r40_src_patched = (active && ok_src > 0u) ? 1 : 0;
     if (rc == 0) {
+        int first_act = (!g_rl_r40_was_active && active);
         g_rl_r40_was_active = active;
-        __atomic_store_n(&g_rl_r40_settle_due_ms, g5_msec_now() + 80ULL, __ATOMIC_RELAXED);
+        uint64_t now = g5_msec_now();
+        __atomic_store_n(&g_rl_r40_settle_due_ms, now + 80ULL, __ATOMIC_RELAXED);
         __atomic_store_n(&g_rl_r40_settle_pend, 1u, __ATOMIC_RELEASE);
+        if (first_act) {
+            __atomic_store_n(&g_rl_r40_boot_due_ms, now + 1200ULL, __ATOMIC_RELAXED);
+            __atomic_store_n(&g_rl_r40_boot_stage, 1u, __ATOMIC_RELEASE);
+        } else if (!active) {
+            __atomic_store_n(&g_rl_r40_boot_stage, 0u, __ATOMIC_RELEASE);
+        }
     }
     __atomic_store_n(&g_rl_r40_cal_rc, rc, __ATOMIC_RELEASE);
-    logf_("RL_R40_CAL_APPLY: preset=%u temp_adj=%d active=%d sel=%u srcs=%u rc=%d",
-          idx, (int)t_adj, active, sel, ok_src, rc);
+    logf_("RL_R40_CAL_APPLY: preset=%u temp=%d mon=%u fc=%u active=%d sel=%u srcs=%u rc=%d",
+          idx, (int)t_adj, mlut, fc, active, sel, ok_src, rc);
     return rc;
 }
 
@@ -255,14 +254,21 @@ static inline int rl_r40_slot0_matches_exp(const uint16_t mtx[9], uint16_t pt1)
 
 static inline void rl_r40_cal_tick(uint32_t done_cnt)
 {
+    uint64_t now = g5_msec_now();
     if (__atomic_load_n(&g_rl_r40_settle_pend, __ATOMIC_ACQUIRE) != 0u &&
-        g5_msec_now() >= __atomic_load_n(&g_rl_r40_settle_due_ms, __ATOMIC_RELAXED)) {
+        now >= __atomic_load_n(&g_rl_r40_settle_due_ms, __ATOMIC_RELAXED)) {
         __atomic_store_n(&g_rl_r40_settle_pend, 0u, __ATOMIC_RELEASE);
         (void)rl_r40_trigger_slot0(&g_rl_r40_slot0_exp);
     }
-    if ((done_cnt & 63u) != 0u || !g_rl_r40_was_active) return;
-    if (__atomic_load_n(&g_rl_r40_cal_preset, __ATOMIC_ACQUIRE) == RL_R40_CAL_OFF &&
-        __atomic_load_n(&g_rl_r40_cal_temp, __ATOMIC_ACQUIRE) == 0) return;
+    /* 上游 #70 (a9ab2da): 冷启动 +1.2s / +3.0s / +6.0s 三段强制核验补刷 */
+    uint32_t bst = __atomic_load_n(&g_rl_r40_boot_stage, __ATOMIC_ACQUIRE);
+    if (bst > 0u && bst <= 3u && now >= __atomic_load_n(&g_rl_r40_boot_due_ms, __ATOMIC_RELAXED)) {
+        static const uint64_t k_nxt[4] = { 0ULL, 1800ULL, 3000ULL, 0ULL };
+        __atomic_store_n(&g_rl_r40_boot_stage, (bst < 3u) ? (bst + 1u) : 0u, __ATOMIC_RELEASE);
+        if (bst < 3u) __atomic_store_n(&g_rl_r40_boot_due_ms, now + k_nxt[bst], __ATOMIC_RELAXED);
+        if (rl_r40_any_vph_active()) (void)rl_r40_cal_apply_now();
+    }
+    if ((done_cnt & 63u) != 0u || !g_rl_r40_was_active || !rl_r40_any_vph_active()) return;
     uint16_t cur[9] = {0}, pt1 = 0u;
     if (rl_r38_phys_rw(0x044BE75Cu, cur, 18u, 0) == 0 &&
         rl_r38_phys_rw(0x044C0EEEu, &pt1, 2u, 0) == 0 &&

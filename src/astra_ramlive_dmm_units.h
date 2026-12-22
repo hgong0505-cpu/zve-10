@@ -46,6 +46,13 @@ static inline int rl_dmm_unit_is_target(uint32_t type, uint32_t size)
     return 0;
 }
 
+static inline int rl_dmm_unit_is_single_slot(uint32_t type)
+{
+    return (type == RAMLIVE_DMM_TYPE_03F0 || type == RAMLIVE_DMM_TYPE_01D9 ||
+            type == RAMLIVE_DMM_TYPE_01DA || type == RAMLIVE_DMM_TYPE_01DB ||
+            type == RAMLIVE_DMM_TYPE_214E17);
+}
+
 typedef uint32_t (*rl_osal_subsys_fn_t)(void);
 typedef int (*rl_osal_dyn_id_fn_t)(uint32_t flag, uint32_t subsys, uintptr_t arg);
 typedef int (*rl_osal_snd_msg_fn_t)(uint32_t qid, void *msg);
@@ -242,6 +249,37 @@ static void ramlive_release_g4_direct_dmm_units(void)
     __atomic_store_n(&g_ramlive_defer_fsync, prev_defer, __ATOMIC_RELEASE);
     logf_("RAMLIVE_HANDOFF [4.5/5]: RAMLIVE_DMM_UNIT_RELEASE 完成 found=%d freed=%d fail=%d remain=%d bytes=%u->%u elapsed=%llums",
           n, freed, failed, rem, (unsigned)b0, (unsigned)b1, (unsigned long long)(g5_msec_now() - t0));
+}
+
+/* H17: STR 唤醒重入 model_start(0x03f0)/EE(0x01d9..db) 前回收单槽残留句柄，根除 timeout=-1 自锁 */
+static int ramlive_release_single_dmm_unit_if_held(uint32_t req_type)
+{
+    if (!rl_dmm_unit_is_single_slot(req_type)) return 0;
+    rl_osal_subsys_fn_t      pSubsys = (rl_osal_subsys_fn_t)dlsym(RTLD_DEFAULT, "osal_subsystem_id");
+    rl_osal_dyn_id_fn_t      pDynId  = (rl_osal_dyn_id_fn_t)dlsym(RTLD_DEFAULT, "osal_dynamic_id");
+    rl_osal_valloc_wait_fn_t pValloc = (rl_osal_valloc_wait_fn_t)dlsym(RTLD_DEFAULT, "osal_valloc_msg_wait");
+    rl_osal_snd_msg_fn_t     pSnd    = (rl_osal_snd_msg_fn_t)dlsym(RTLD_DEFAULT, "osal_snd_msg");
+    rl_osal_rcv_tmo_fn_t     pRcv    = (rl_osal_rcv_tmo_fn_t)dlsym(RTLD_DEFAULT, "osal_rcv_msg_tmo");
+    rl_osal_free_msg_fn_t    pFree   = (rl_osal_free_msg_fn_t)dlsym(RTLD_DEFAULT, "osal_free_msg");
+    if (!pSubsys || !pDynId || !pValloc || !pSnd || !pRcv || !pFree) return 0;
+    rl_dmm_unit_t ents[RAMLIVE_DMM_MAX_MATCH];
+    int n = rl_parse_dmm_units_02d1(RAMLIVE_DMM_UNITS_PROC, ents, RAMLIVE_DMM_MAX_MATCH, NULL);
+    int freed = 0;
+    for (int i = 0; i < n; i++) {
+        if (ents[i].type != req_type || ents[i].alloc_cnt < 1u || ents[i].alloc_cnt > 8u ||
+            ents[i].open_cnt > ents[i].alloc_cnt || ents[i].rdv_cnt != 0u) continue;
+        uint16_t st = 0xffffu; int16_t rw = -1; int rc = 0; uint32_t rem_open = ents[i].open_cnt;
+        for (uint32_t s = 0u; s < ents[i].alloc_cnt; s++) {
+            rc = rl_dmm_free_direct_once(pSubsys, pDynId, pValloc, pSnd, pRcv, pFree,
+                                         ents[i].handle, (rem_open > 0u) ? 1u : 0u, &st, &rw);
+            if (rem_open > 0u) rem_open--;
+            if (rc != 0) break;
+        }
+        if (rc == 0) freed++;
+        logf_("RAMLIVE_DMM_WAKE_RECLAIM: free hdl=0x%04x type=0x%08x addr=0x%08x alloc=%u open=%u -> rc=%d st=0x%x raw=%d",
+              ents[i].handle, ents[i].type, ents[i].addr, ents[i].alloc_cnt, ents[i].open_cnt, rc, (unsigned)st, (int)rw);
+    }
+    return freed;
 }
 
 #endif /* ZVE10_RAMLIVE */

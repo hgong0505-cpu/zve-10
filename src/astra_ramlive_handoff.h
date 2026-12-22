@@ -263,6 +263,7 @@ static void ramlive_g4_handoff(void)
             logf_("RAMLIVE_HANDOFF [4/5] WARN: libObj:rm_exit (+0x774110) 前言不匹配，跳过");
         }
         ramlive_r24f_mute_g4_rm(g4base);
+        ramlive_h17_mute_g4_str_callbacks(g4base);
     }
 
     /* [4.5/5] 释放四代残留于 grm_ma 的 5 块独占区、2 槽 0x000002d1 句柄及 ObjRemote(0x01690472/0x016a) */
@@ -274,6 +275,7 @@ static void ramlive_g4_handoff(void)
         ramlive_start_watch(&w, "objremote_rel", &wth);
         rl_r73_release_g4_objremote(g4base);
         ramlive_stop_watch(&w, wth);
+        rl_r73_release_g4_upm_pwr(g4base);
         rl_r77_handoff_quiesce_g4_upm(g4base);
     }
 

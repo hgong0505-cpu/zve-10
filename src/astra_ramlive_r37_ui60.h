@@ -36,8 +36,17 @@ static rl_r37_rcv_tmo_fn_t   g_rl_r37_orig_rcv_tmo   = NULL;
 static rl_r40_chk_upd_fn_t   g_rl_r40_orig_chk_upd   = NULL;
 static volatile uint32_t     g_rl_r37_pll_log_cnt    = 0u;
 static volatile uint32_t     g_rl_r40_pend_flush_cnt = 0u;
+static volatile uint64_t     g_rl_h17_str_wake_ms    = 0ULL, g_rl_h17_wake_chk_log_ms = 0ULL;
+static volatile uint32_t     g_rl_h17_wake_chk_cnt   = 0u;
 static volatile uint64_t     g_rl_r79_wake_fb_due_ms;
 static void                  rl_r79_wake_fb_poll(void);
+
+static int rl_r37_is_native_menu_scr(void)
+{
+    uint32_t scr = __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED);
+    return (scr == 0x27fu || scr == 0x280u || scr == 0x281u ||
+            scr == 0x2efu || scr == 0x300u || scr == 0x26cu);
+}
 
 static uint32_t rl_r40_hook_check_needs_update(void *ge)
 {
@@ -45,9 +54,29 @@ static uint32_t rl_r40_hook_check_needs_update(void *ge)
     uint32_t rc = (*((const volatile uint8_t *)ge + 0x890u) != 0u)
                 ? 0u /* 等价覆盖原函数 +10B 处 cbnz r6, #0x54f308 (movs r0,#0; pop) */
                 : (g_rl_r40_orig_chk_upd ? g_rl_r40_orig_chk_upd(ge) : 0u);
+    uint64_t wms = __atomic_load_n(&g_rl_h17_str_wake_ms, __ATOMIC_ACQUIRE);
+    if (wms != 0ULL) {
+        uint64_t now = g5_msec_now();
+        if (now >= wms + 35000ULL) {
+            __atomic_store_n(&g_rl_h17_str_wake_ms, 0ULL, __ATOMIC_RELEASE);
+        } else if (rc != 0u && now >= __atomic_load_n(&g_rl_h17_wake_chk_log_ms, __ATOMIC_RELAXED) + 2000ULL) {
+            __atomic_store_n(&g_rl_h17_wake_chk_log_ms, now, __ATOMIC_RELAXED);
+            uint32_t wn = __sync_add_and_fetch(&g_rl_h17_wake_chk_cnt, 1u);
+            if (wn <= 16u) {
+                logf_("RL_H17_WAKE_UI_CHK #%u: dt=%ums scr=0x%x rc=%u f890=%u f1ae=%u sup1b0=%d t870=%d pend=%u",
+                      wn, (unsigned)(now - wms), __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED), rc,
+                      (unsigned)*((const volatile uint8_t *)ge + 0x890u),
+                      (unsigned)*((const volatile uint8_t *)ge + 0x856u),
+                      (int)*(const volatile int32_t *)((const uint8_t *)ge + 0x858u),
+                      (int)*(const volatile int32_t *)((const uint8_t *)ge + 0x870u),
+                      __atomic_load_n(&g_rl_ge_need_present, __ATOMIC_RELAXED));
+            }
+        }
+    }
     uint32_t open = __atomic_load_n(&g_rl_r38_panel_open, __ATOMIC_ACQUIRE);
     uint32_t vis  = __atomic_load_n(&g_rl_r38_comp_vis, __ATOMIC_ACQUIRE);
     uint32_t pend = __atomic_load_n(&g_rl_ge_need_present, __ATOMIC_ACQUIRE);
+    __atomic_store_n(&g_rl_r40_pend_forced, 0u, __ATOMIC_RELEASE);
     if (pend != 0u) {
         (void)__sync_bool_compare_and_swap(&g_rl_ge_need_present, pend, pend - 1u);
         *((volatile uint8_t *)ge + 0x856u) = 1u;
@@ -55,27 +84,30 @@ static uint32_t rl_r40_hook_check_needs_update(void *ge)
         if (__atomic_load_n(&g_rl_r38_force_frames, __ATOMIC_RELAXED) == 0u) {
             __atomic_store_n(&g_rl_r38_force_frames, 1u, __ATOMIC_RELEASE);
         }
-        if (rc == 2u) {
+        if (rc != 0u) {
+            __atomic_store_n(&g_rl_r40_pend_forced, 1u, __ATOMIC_RELEASE);
             uint32_t n = __sync_add_and_fetch(&g_rl_r40_pend_flush_cnt, 1u);
             if (n <= 24u) {
-                logf_("RL_R40_PEND_FLUSH #%u: rc=2->1 pend=%u ge=%p", n, pend, ge);
+                logf_("RL_R40_PEND_FLUSH #%u: rc=%u->0 pend=%u ge=%p", n, rc, pend, ge);
             }
-            rc = 1u;
+            rc = 0u; /* appFw+0x54faa4 仅 r8==0 时执行 drawFramebuffer，原 rc=1 仍跳过绘制 */
         }
     }
     if (open != 0u) {
         __atomic_store_n(&g_rl_h13_drain_active, 0u, __ATOMIC_RELEASE);
         if (__atomic_load_n(&g_rl_r38_ui_dirty, __ATOMIC_ACQUIRE) != 0u || vis < 2u ||
             __atomic_load_n(&g_rl_r38_need_dfb, __ATOMIC_ACQUIRE) != 0u) {
+            __atomic_store_n(&g_rl_r40_pend_forced, 0u, __ATOMIC_RELEASE);
             return 0u;
         }
         return rc;
     }
     if (__atomic_load_n(&g_rl_r38_closing_draw, __ATOMIC_ACQUIRE) != 0u) {
         __atomic_store_n(&g_rl_h13_drain_active, 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rl_r40_pend_forced, 0u, __ATOMIC_RELEASE);
         return 0u;
     }
-    if (rc == 0u && pend == 0u &&
+    if (rc == 0u && pend == 0u && !rl_r37_is_native_menu_scr() &&
         __atomic_load_n(&g_rl_h13_drain_done, __ATOMIC_ACQUIRE) == 0u &&
         __atomic_load_n(&g_rl_last_drawfb_dt_ms, __ATOMIC_ACQUIRE) >= 18u) {
         uint64_t now_ms = g5_msec_now();
@@ -150,6 +182,10 @@ static int rl_r37_wrap_osal_rcv_msg_tmo(uintptr_t qid, void **pmsg, int32_t tmou
             eff_ms = 25;
         } else if (open != 0u && (eff_ms < 0 || eff_ms > 16)) {
             eff_ms = 16;
+        } else if (eff_ms < 0) {
+            uint32_t scr = __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED);
+            if (__atomic_load_n(&g_rl_vdf_pcm_burst, __ATOMIC_ACQUIRE) != 0u ||
+                scr == 0x2bbu || scr == 0x2f0u || scr == 0x2ecu) eff_ms = 16;
         } else if (tmout_ms > 0 && tmout_ms <= 30) {
             static uint64_t s_next_ns = 0ULL;
             struct timespec ts = {0, 0};

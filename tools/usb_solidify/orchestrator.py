@@ -2,6 +2,8 @@
 """ZV-E10 免 Pico / 免 Zig 纯 USB 刷入与对称还原一键防砖流水线编排器。"""
 from __future__ import annotations
 
+import hashlib
+import re
 import shutil
 import sys
 import tempfile
@@ -26,25 +28,44 @@ from usb_solidify.bundle_synth import (
     synthesize_device_bundle, verify_locked_vault,
 )
 from usb_solidify.gen5_byof import ensure_open_fallback_sounds, stage_gen5_to_camera, verify_local_gen5_ready  # noqa: E402
+from usb_solidify.sku_gates import compute_wbi_device_id  # noqa: E402
 
 AUTO_STATE_DIR = "/log/astra_state"
 RAM_STAGE = f"{JIT_DIR}/ram"
 REQUIRED_BACKUP_PARTS = ("nflasha15", "nflasha5", "nflasha7", "nflasha2")
+_WBI1_4B_SHA = hashlib.sha256(b"WBI1").hexdigest()
+_Z512_SHA = hashlib.sha256(b"\x00" * 512).hexdigest()
+_Z4K_SHA = hashlib.sha256(b"\x00" * 4096).hexdigest()
 
 
-def _probe_camera_wbi_id() -> str:
-    """只读读取相机 /dev/nflasha5 前 512B 计算该机身唯一 WBI1 金库 ID。"""
-    import hashlib
-    rc, out = cam.sh(
-        "dd if=/dev/nflasha5 bs=512 count=1 2>/dev/null | /usr/bin/openssl dgst -sha256",
-        timeout=20,
+def _probe_camera_wbi_state(require_valid: bool = True) -> dict[str, str]:
+    """只读探测相机 /dev/nflasha5 形态、upm_bootmode 与 /setting/mode/preload 状态（零写闪存）。"""
+    cmd = (
+        "echo H4=$(dd if=/dev/nflasha5 bs=4 count=1 2>/dev/null | /usr/bin/openssl dgst -sha256); "
+        "echo H512=$(dd if=/dev/nflasha5 bs=512 count=1 2>/dev/null | /usr/bin/openssl dgst -sha256); "
+        "echo H4K=$(dd if=/dev/nflasha5 bs=4096 count=1 2>/dev/null | /usr/bin/openssl dgst -sha256); "
+        "echo HT=$(dd if=/dev/nflasha5 bs=512 skip=1 count=7 2>/dev/null | /usr/bin/openssl dgst -sha256); "
+        "echo BM=$(cat /proc/udm/upm_bootmode 2>/dev/null || echo UNKNOWN); "
+        "echo ===PRELOAD===; cat /setting/mode/preload 2>/dev/null || true"
     )
-    if rc != 0 or "=" not in out:
-        raise RuntimeError(f"读取相机 /dev/nflasha5 WBI1 头指纹失败: {out}")
-    hex64 = out.strip().rsplit("=", 1)[-1].strip().lower()
-    if len(hex64) != 64:
-        raise RuntimeError(f"解析相机 WBI1 指纹异常: {out!r}")
-    return hex64[:12]
+    rc, out = cam.sh(cmd, timeout=25)
+    if rc != 0 or "===PRELOAD===" not in out:
+        raise RuntimeError(f"读取相机 WBI/启动态失败: {out}")
+    hdr_part, preload_part = out.split("===PRELOAD===", 1)
+    kv: dict[str, str] = {}
+    for ln in hdr_part.splitlines():
+        if "=" in ln:
+            k, v = ln.split("=", 1)
+            m = re.search(r"([0-9a-fA-F]{64})", v)
+            kv[k.strip()] = m.group(1).lower() if m else v.strip()
+    h4, h512, h4k, ht, bm = kv.get("H4", ""), kv.get("H512", ""), kv.get("H4K", ""), kv.get("HT", ""), kv.get("BM", "UNKNOWN")
+    if len(h4) != 64 or len(h512) != 64 or len(h4k) != 64:
+        raise RuntimeError(f"解析相机 /dev/nflasha5 SHA-256 指纹异常: {hdr_part!r}")
+    mode, vid = ("WBI1", h512[:12]) if h4 == _WBI1_4B_SHA else (("WBI_DROPPED", h4k[:12]) if (h512 == _Z512_SHA and h4k != _Z4K_SHA) else ("INVALID", ""))
+    pl = ",".join(x.strip() for x in preload_part.splitlines() if x.strip())
+    if require_valid and (mode == "INVALID" or (mode == "WBI_DROPPED" and not bm.startswith("NORM"))):
+        raise RuntimeError(f"相机 /dev/nflasha5 或启动态校验未通过: mode={mode} upm_bootmode={bm!r}")
+    return {"wbi_mode": mode, "vault_id": vid, "a5_tail_sha": ht if len(ht) == 64 else "", "bootmode": bm, "preload": pl}
 
 
 def _check_live_fw_and_maps() -> str:
@@ -100,7 +121,7 @@ def cmd_doctor(offline: bool = False) -> int:
     print("\n== [2/3] BYOF 五代运行环境与本机防覆盖原厂金库状态 ==")
     ok_g5, msg_g5 = verify_local_gen5_ready()
     print(f"  [{'OK' if ok_g5 else 'WARN'}] Gen5 运行库: {msg_g5}")
-    vault = find_existing_locked_vault()
+    vault = find_existing_locked_vault(VAULT_ROOT)
     if vault:
         vmeta = verify_locked_vault(vault)
         print(f"  [OK] 已锁定原厂金库 vault_id={vmeta['vault_id']} (nflasha15={vmeta['partitions']['nflasha15']['sha256'][:16]}...)")
@@ -124,8 +145,16 @@ def cmd_doctor(offline: bool = False) -> int:
     j.stop()
     fw = _check_live_fw_and_maps()
     print(f"  [OK] 相机固件 {fw} 校验通过且 MAPS_V4_HITS=0")
-    if vault and (vault / "v4_usb_tx.bundle").is_file():
-        rc, out = _run_remote_tx_with_bundle("preflight", vault / "v4_usb_tx.bundle")
+    st = _probe_camera_wbi_state(require_valid=False)
+    wbi_ok = st["wbi_mode"] == "WBI1" or (st["wbi_mode"] == "WBI_DROPPED" and st["bootmode"].startswith("NORM"))
+    note = " (曾执行 WBI_DROP 冷启动态，原生兼容且零写 nflasha5)" if st["wbi_mode"] == "WBI_DROPPED" else ""
+    print(f"  [{'OK' if wbi_ok else 'FAIL'}] 启动形态: {st['wbi_mode']} | upm_bootmode={st['bootmode']} | vault_id={st['vault_id'] or 'INVALID'}{note}")
+    print(f"  [INFO] /setting/mode/preload: {('已启用第三方插件 (' + st['preload'] + ') [只读保留]') if st['preload'] else '未启用 (空)'}")
+    if not wbi_ok:
+        return 1
+    live_vault = find_existing_locked_vault(VAULT_ROOT, st["vault_id"], st.get("a5_tail_sha", "")) or vault
+    if live_vault and (live_vault / "v4_usb_tx.bundle").is_file():
+        rc, out = _run_remote_tx_with_bundle("preflight", live_vault / "v4_usb_tx.bundle")
         print(out.strip())
         return 0 if rc == 0 else 1
     return 0 if ok_pb else 1
@@ -134,16 +163,18 @@ def cmd_doctor(offline: bool = False) -> int:
 def ensure_device_vault_and_bundle(chunk_mb: int = 8) -> tuple[Path, Path, dict]:
     """确保当前连接相机的原厂金库已通过 O_DIRECT 备份锁定，并动态合成专属 v4_usb_tx.bundle。"""
     fw_ver = _check_live_fw_and_maps()
-    vid = _probe_camera_wbi_id()
-    vault_dir = find_existing_locked_vault(VAULT_ROOT, vid)
+    st = _probe_camera_wbi_state(require_valid=True)
+    vid, tail_sha = st["vault_id"], st.get("a5_tail_sha", "")
+    if st["wbi_mode"] == "WBI_DROPPED":
+        print(f"  [INFO] 识别到 WBI_DROPPED 冷启动机身 (upm_bootmode={st['bootmode']}, vid={vid})，全程零写 /dev/nflasha5")
+    vault_dir = find_existing_locked_vault(VAULT_ROOT, vid, tail_sha)
     if vault_dir is None:
         dev_bk = ROOT / "firmware" / "backup"
         if (dev_bk / "nflasha15.bin").is_file() and (dev_bk / "nflasha5.bin").is_file():
             if sha256_file(dev_bk / "nflasha5.bin") != "":
-                import hashlib
-                if hashlib.sha256((dev_bk / "nflasha5.bin").open("rb").read(512)).hexdigest()[:12] == vid:
+                if compute_wbi_device_id((dev_bk / "nflasha5.bin").open("rb").read(4096)) == vid:
                     print(f"[*] 检测到匹配当前机身 (vid={vid}) 的本地原厂备份，正在验签导入防覆盖金库...")
-                    vault_dir, _ = seal_factory_vault(dev_bk, fw_version=fw_ver)
+                    vault_dir, _ = seal_factory_vault(dev_bk, vault_root=VAULT_ROOT, fw_version=fw_ver)
     if vault_dir is None:
         print(f"[*] 首次连接新机身 (vid={vid})：启动强制 O_DIRECT 原厂四分区防脑裂备份...")
         VAULT_ROOT.mkdir(parents=True, exist_ok=True)
@@ -163,11 +194,12 @@ def ensure_device_vault_and_bundle(chunk_mb: int = 8) -> tuple[Path, Path, dict]
             errs = run_self_check(saved)
             if errs:
                 raise RuntimeError(f"O_DIRECT 备份防脑裂自检未通过: {errs}")
-            vault_dir, _ = seal_factory_vault(stage_tmp, fw_version=fw_ver)
+            vault_dir, _ = seal_factory_vault(stage_tmp, vault_root=VAULT_ROOT, fw_version=fw_ver)
         finally:
             shutil.rmtree(stage_tmp, ignore_errors=True)
     bundle_p, bmeta = synthesize_device_bundle(vault_dir)
-    print(f"  [OK] 专属事务包就绪: {bundle_p.relative_to(ROOT)} (orig={bmeta['orig_sha'][:12]}..., shim={bmeta['shim_sha'][:12]}...)")
+    rel_b = bundle_p.relative_to(ROOT) if bundle_p.is_relative_to(ROOT) else bundle_p
+    print(f"  [OK] 专属事务包就绪: {rel_b} (orig={bmeta['orig_sha'][:12]}..., shim={bmeta['shim_sha'][:12]}...)")
     return vault_dir, bundle_p, bmeta
 
 
@@ -223,8 +255,9 @@ def cmd_restore(confirm: bool, purge_g5: bool = False) -> int:
         print("FAIL | F_NEED_CONFIRM: 对称还原原厂必须显式传入 --confirm")
         return 1
     _check_live_fw_and_maps()
-    vid = _probe_camera_wbi_id()
-    vault_dir = find_existing_locked_vault(VAULT_ROOT, vid)
+    st = _probe_camera_wbi_state(require_valid=True)
+    vid = st["vault_id"]
+    vault_dir = find_existing_locked_vault(VAULT_ROOT, vid, st.get("a5_tail_sha", ""))
     if vault_dir is None:
         print(f"FAIL | 未找到当前机身 (vid={vid}) 的锁定原厂金库 (.astra_local/vault/{vid})")
         return 1

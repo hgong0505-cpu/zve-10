@@ -82,6 +82,9 @@ def cmd_self_test(c1_idx: int) -> int:
         b"RL_R77_VDF_PORT_HEAL",
         b"RL_H13_IPC49_STAT",
         b"RL_H13_DRAIN_STAT",
+        b"RL_R73_G4_UPM_REL",
+        b"RL_UPM_OFF_CMD_CB",
+        b"RL_R27_MPR_POWEROFF",
     ]
     miss = [t.decode() for t in need_tokens if t not in raw]
     if miss:
@@ -193,6 +196,12 @@ def cmd_audit_logs(c1_idx: int, wait_usb: int, offline_only: bool) -> int:
     rearm_0309_pan = [ln for ln in ram_lines if "RL_R42_TP_REARM" in ln and "[vdf_0309]" in ln]
     rearm_0309_boot = [ln for ln in ram_lines if "RL_R42_TP_REARM" in ln and "[vdf_0309_boot]" in ln]
     zoom_scrs = sum(1 for ln in ram_lines if re.search(r"\[scr=0x7[01]\]", ln))
+    upm_1967_asserts = sum(1 for ln in ram_lines if "infra_wrapper_upm.cpp" in ln and "1967" in ln)
+    upm_g4_rel = sum(1 for ln in ram_lines if "RL_R73_G4_UPM_REL" in ln)
+    upm_920168_ok = any("RL_R73_REG_SYNC_CB: qid=0x00920168 rc=0" in ln for ln in ram_lines)
+    upm_off_cb = sum(1 for ln in ram_lines if "RL_UPM_OFF_CMD_CB" in ln)
+    mpr_pwroff = sum(1 for ln in ram_lines if "RL_R27_MPR_POWEROFF" in ln)
+    upm_920141_tx = sum(1 for ln in ram_lines if "RL_UPM_00920021_TX: cmd=0x00920141" in ln)
 
     sup_vals = [int(m.group(1)) for ln in ram_lines if (m := re.search(r"RL_H13_IPC49_STAT: suppressed=(\d+)", ln))]
     drn_vals = [int(m.group(1)) for ln in ram_lines if (m := re.search(r"RL_H13_DRAIN_STAT: coalesced_msgs=(\d+)", ln))]
@@ -211,6 +220,7 @@ def cmd_audit_logs(c1_idx: int, wait_usb: int, offline_only: bool) -> int:
         "H11_180ms_stalls_eliminated": heal_180ms <= 2,
         "H12_yuv_mute_forced_once_only": len(yuv_forced) <= 1,
         "H12_no_periodic_0309_tp_rearm": len(rearm_0309_pan) == 0 and len(rearm_0309_boot) <= 1,
+        "H15_upm_power_cb_no_1967_assert": upm_1967_asserts == 0 and upm_920168_ok,
     }
     metrics = {
         "c1_v4_idx": c1_idx,
@@ -230,6 +240,12 @@ def cmd_audit_logs(c1_idx: int, wait_usb: int, offline_only: bool) -> int:
         "tp_rearm_0309_pan_count": len(rearm_0309_pan),
         "tp_rearm_0309_boot_count": len(rearm_0309_boot),
         "playback_zoom_scr70_71_lines": zoom_scrs,
+        "h15_upm_g4_rel_logs": upm_g4_rel,
+        "h15_upm_920168_reg_ok": upm_920168_ok,
+        "h15_upm_1967_asserts": upm_1967_asserts,
+        "h15_upm_off_cmd_cb_count": upm_off_cb,
+        "h15_mpr_poweroff_logs": mpr_pwroff,
+        "h15_upm_920141_tx_count": upm_920141_tx,
         "ramlive_session_lines": len(ram_lines),
         "ramlive_raw_lines": len(raw_lines),
     }

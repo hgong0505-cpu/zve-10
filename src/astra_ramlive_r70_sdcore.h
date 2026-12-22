@@ -2,13 +2,13 @@
 #define ASTRA_RAMLIVE_R70_SDCORE_H
 
 /*
- * astra_ramlive_r70_sdcore.h —— 双引擎 (SD 卡优先 + /log 兜底) 零锁争抢与单线程 UI 同步总控
+ * astra_ramlive_r70_sdcore.h —— R83 双引擎 (SD 卡优先 + /log 兜底) 零锁争抢与单线程 UI 同步总控
  *
  * 这段代码证明什么：
- *   1. 严格隔离 USB 模式 / 回放 / 录像：仅在拍摄待机 (sys_mode==2/3)、未录像且无 USB 数据线挂载时访问 PrFILE2 (B:/)，
- *      彻底消除五代 USB 大容量存储 Fsys_Unmount 卸载 B:/ 期间的并发争抢与误判拔卡；
- *   2. 后台子线程 rl_r70_worker_thread 绝不跨线程调用 appFw 内部函数 (rl_r64_sync_mymenu_maps / notify_dirty)，
- *      统一通过原子标志交由 THREAD_APP 主渲染帧边界 (rl_r70_ui_tick) 同步刷新菜单与脏标记。
+ *   1. 严格隔离 USB 模式 / 回放 / 录像：仅在拍摄待机 (sys_mode==2/3)、未录像且无 USB 数据线挂载时访问 PrFILE2 (B:/)；
+ *   2. cfg_ver=5 统一持久化全部 16 项拓展设置（含 AWB 优化、RAW 位深、10 曲线监看、仅监看伪色、录像自动锁定、
+ *      拍照滤镜记录、录像元数据记录）至 B:/ASTRA/config.ini（零 /setting 写入），并向下兼容 cfg_ver<=4；
+ *   3. 启动与空闲期自动加载 SD 卡自定义 FCOLOR.TXT/FALSECOLOR.TXT 伪色阈值，并异步落盘 FLOG.CSV / VMETA.TXT。
  */
 
 #ifdef ZVE10_RAMLIVE
@@ -40,9 +40,11 @@ typedef int (*astra_plugin_init_fn_t)(const astra_plugin_api_t *api);
 
 static uintptr_t g_rl_r70_app_base = 0u, g_rl_r70_ob5_base = 0u, g_rl_r70_mp5_base = 0u;
 static volatile uint32_t g_rl_r70_loading_cfg = 0u, g_rl_r70_cfg_dirty = 0u, g_rl_r70_killswitch = 0u;
-static volatile uint32_t g_rl_r70_sd_inited = 0u, g_rl_r70_want_ui_sync = 0u;
+static volatile uint32_t g_rl_r70_sd_inited = 0u, g_rl_r70_want_ui_sync = 0u, g_rl_r70_str_wake_pend = 0u;
 static volatile int32_t  g_rl_r70_pend_mss = -1, g_rl_r70_pend_msa = -1, g_rl_r70_pend_band = -1;
 static volatile uint64_t g_rl_r70_dirty_ts_ms = 0ULL;
+
+static void rl_r70_arm_str_wake_sync(void) { __atomic_store_n(&g_rl_r70_str_wake_pend, 1u, __ATOMIC_RELEASE); }
 
 static inline void rl_r70_mark_cfg_dirty(void)
 {
@@ -51,8 +53,20 @@ static inline void rl_r70_mark_cfg_dirty(void)
     __atomic_store_n(&g_rl_r70_cfg_dirty, 1u, __ATOMIC_RELEASE);
 }
 
-static inline void rl_r70_ui_tick(uint32_t done_cnt)
+static inline void rl_r70_ui_tick(uint32_t done_cnt, uint32_t scr)
 {
+    if (done_cnt >= 6u && g_rl_r70_app_base && scr != 0x2bbu && scr != 0x2bcu && scr != 0xffffffffu &&
+        __atomic_exchange_n(&g_rl_r70_str_wake_pend, 0u, __ATOMIC_ACQ_REL) != 0u) {
+        __atomic_store_n(&g_rl_r70_pend_mss, rl_r74_get_minss_val(), __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rl_r70_pend_msa, rl_r74_get_minss_auto(), __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rl_r40_hw_os, 0u, __ATOMIC_RELEASE); (void)rl_r40_apply_oversample((uint32_t)rl_r64_get_osm());
+        g_rl_r80_awb_hw = 0; if (rl_r64_get_awb()) (void)rl_r80_apply_awb_opt(1u);
+        g_rl_r80_raw_hw = 0; if (rl_r64_get_raw()) (void)rl_r80_apply_raw14_mode((uint32_t)rl_r64_get_raw());
+        g_rl_r83_prev_rec = 0; g_rl_r83_ae_locked = 0; g_rl_r83_awb_locked = 0;
+        g_rl_r72_hook_ok = 0; g_rl_r72_cur_grain = 0u; if (rl_r64_get_look() > 0) (void)rl_r72_lut_apply_now();
+        rl_r40_on_str_wake(); (void)rl_r40_cal_apply_now();
+        __atomic_store_n(&g_rl_r70_want_ui_sync, 1u, __ATOMIC_RELEASE);
+    }
     if (done_cnt < 6u || !g_rl_r70_app_base ||
         __atomic_exchange_n(&g_rl_r70_want_ui_sync, 0u, __ATOMIC_ACQ_REL) == 0u) return;
     int32_t mss  = __atomic_exchange_n(&g_rl_r70_pend_mss, -1, __ATOMIC_ACQ_REL);
@@ -64,8 +78,8 @@ static inline void rl_r70_ui_tick(uint32_t done_cnt)
     }
     if (band == 0 || band == 1) (void)rl_r61_hook_band_set((int)band);
     (void)rl_r64_sync_mymenu_maps(g_rl_r70_app_base);
-    static const uint16_t sids[7] = { 0x04dau, 0x0455u, 0x058bu, 0x0437u, 0x046cu, 0x046du, 0x049fu };
-    for (int i = 0; i < 7; ++i) rl_r64_notify_dirty(sids[i]);
+    static const uint16_t sids[14] = { 0x04dau,0x0455u,0x058bu,0x0437u,0x04acu,0x0567u,0x046cu,0x0565u,0x046du,0x049fu,0x04adu,0x0566u,0x0431u,0x0569u };
+    for (int i = 0; i < 14; ++i) rl_r64_notify_dirty(sids[i]);
 }
 
 static void rl_r70_prewarm_ui_cache(void)
@@ -86,13 +100,17 @@ static void rl_r70_prewarm_ui_cache(void)
 static int rl_r70_write_cfg_file(void)
 {
     if (__atomic_load_n(&g_rl_r70_killswitch, __ATOMIC_ACQUIRE) || rl_r70_is_usb_busy()) return -1;
-    char txt[448];
+    char txt[640];
     int len = snprintf(txt, sizeof(txt),
         "# ZV-E10 ASTRA Pure-RAM SD Configuration (create ASTRA_OFF to disable all extensions)\n"
-        "cfg_ver=4\nwifi_band=%u\noversample=%d\nmin_ss=%d\nmin_ss_auto=%d\n"
-        "lut_group=%d\nlut_look=%d\nlut_style=%d\nshutter_sound=%d\nlcd_cal_preset=%d\nlcd_cal_temp=%d\n",
+        "cfg_ver=5\nwifi_band=%u\noversample=%d\nmin_ss=%d\nmin_ss_auto=%d\n"
+        "lut_group=%d\nlut_look=%d\nlut_style=%d\nawb_opt=%d\nraw14_mode=%d\n"
+        "shutter_sound=%d\nfilter_log=%d\nlcd_cal_preset=%d\nlcd_cal_temp=%d\n"
+        "mon_lut=%d\nfalse_color=%d\nrec_lock=%d\nvideo_meta=%d\n",
         (unsigned)rl_r60_get_wifi_band(), rl_r64_get_osm(), rl_r74_get_minss_val(), rl_r74_get_minss_auto(),
-        rl_r64_get_lgrp(), rl_r64_get_look(), rl_r64_get_lsty(), rl_r64_get_snd(), rl_r64_get_cal(), rl_r64_get_tmp());
+        rl_r64_get_lgrp(), rl_r64_get_look(), rl_r64_get_lsty(), rl_r64_get_awb(), rl_r64_get_raw(),
+        rl_r64_get_snd(), rl_r64_get_flg(), rl_r64_get_cal(), rl_r64_get_tmp(),
+        rl_r64_get_mon(), rl_r64_get_fc(), rl_r64_get_rlk(), rl_r64_get_vmt());
     if (len <= 0) return -1;
     if (rl_r70_is_fsys_b() && rl_r70_fsys_write_all(RL_R70_FSYS_CFG, txt, (size_t)len) == 0) return 0;
     if (!rl_r70_is_posix_sd()) return -1;
@@ -106,7 +124,7 @@ static int rl_r70_write_cfg_file(void)
 static void rl_r70_load_or_init_cfg(void)
 {
     if (rl_r70_is_usb_busy()) return;
-    char raw[512] = { 0 }; size_t got = 0u; int ok = 0;
+    char raw[768] = { 0 }; size_t got = 0u; int ok = 0;
     if (rl_r70_is_fsys_b() && rl_r70_fsys_read_all(RL_R70_FSYS_CFG, raw, sizeof(raw) - 1u, &got) == 0 && got > 8u) ok = 1;
     else if (rl_r70_is_posix_sd()) {
         int fd = open(RL_R70_CFG_PATH, O_RDONLY);
@@ -114,7 +132,7 @@ static void rl_r70_load_or_init_cfg(void)
     }
     if (!ok) { if (rl_r70_write_cfg_file() == 0) logf_("RL_R72_CFG_CREATED: B:/ASTRA/config.ini"); return; }
     __atomic_store_n(&g_rl_r70_loading_cfg, 1u, __ATOMIC_RELEASE);
-    int cfg_ver = 1, raw_band = 0, want_grp = 0, want_lk = 0, want_sty = 0, want_mss = -1, want_msa = -1;
+    int cfg_ver = 1, raw_band = 0, want_grp = 0, want_lk = 0, want_sty = 0, want_mss = -1, want_msa = -1, need_cal = 0;
     char *savep = NULL;
     for (char *ln = strtok_r(raw, "\r\n", &savep); ln != NULL; ln = strtok_r(NULL, "\r\n", &savep)) {
         char *eq = (ln[0] == '#' || ln[0] == ';') ? NULL : strchr(ln, '=');
@@ -128,10 +146,18 @@ static void rl_r70_load_or_init_cfg(void)
         else if (strcmp(ln, "lut_group") == 0)      want_grp = v;
         else if (strcmp(ln, "lut_look") == 0)       want_lk = v;
         else if (strcmp(ln, "lut_style") == 0)      want_sty = v;
+        else if (strcmp(ln, "awb_opt") == 0)        (void)rl_r80_apply_awb_opt(v ? 1u : 0u);
+        else if (strcmp(ln, "raw14_mode") == 0)     (void)rl_r80_apply_raw14_mode((uint32_t)v % RL_R80_RAW_MODE_COUNT);
         else if (strcmp(ln, "shutter_sound") == 0)  { uint32_t mx = rl_r64_snd_opt_cnt(); rl_r40_apply_shutter_sound((v >= 0 && (uint32_t)v < mx) ? (uint32_t)v : 0u, 0); }
-        else if (strcmp(ln, "lcd_cal_preset") == 0) { __atomic_store_n(&g_rl_r40_cal_preset, (uint32_t)v % 6u, __ATOMIC_RELEASE); (void)rl_r40_cal_apply_now(); }
-        else if (strcmp(ln, "lcd_cal_temp") == 0)   { int k = v < 0 ? 0 : (v > 6 ? 6 : v); __atomic_store_n(&g_rl_r40_cal_temp, (int32_t)((k - 3) * 4), __ATOMIC_RELEASE); (void)rl_r40_cal_apply_now(); }
+        else if (strcmp(ln, "filter_log") == 0)     __atomic_store_n(&g_rl_r83_filter_log, v ? 1u : 0u, __ATOMIC_RELEASE);
+        else if (strcmp(ln, "lcd_cal_preset") == 0) { __atomic_store_n(&g_rl_r40_cal_preset, (uint32_t)v % 6u, __ATOMIC_RELEASE); need_cal = 1; }
+        else if (strcmp(ln, "lcd_cal_temp") == 0)   { int k = v < 0 ? 0 : (v > 6 ? 6 : v); __atomic_store_n(&g_rl_r40_cal_temp, (int32_t)((k - 3) * 4), __ATOMIC_RELEASE); need_cal = 1; }
+        else if (strcmp(ln, "mon_lut") == 0)        { __atomic_store_n(&g_rl_r82_mon_lut, (uint32_t)v % RL_R82_MON_COUNT, __ATOMIC_RELEASE); need_cal = 1; }
+        else if (strcmp(ln, "false_color") == 0)    { __atomic_store_n(&g_rl_r82_false_color, v ? 1u : 0u, __ATOMIC_RELEASE); need_cal = 1; }
+        else if (strcmp(ln, "rec_lock") == 0)       __atomic_store_n(&g_rl_r83_rec_lock, (uint32_t)v % RL_R83_LOCK_CNT, __ATOMIC_RELEASE);
+        else if (strcmp(ln, "video_meta") == 0)     __atomic_store_n(&g_rl_r83_video_meta, v ? 1u : 0u, __ATOMIC_RELEASE);
     }
+    if (need_cal) (void)rl_r40_cal_apply_now();
     __atomic_store_n(&g_rl_r72_cur_style, (uint32_t)want_sty % RL_R72_STYLE_COUNT, __ATOMIC_RELEASE);
     { uint32_t mx = rl_r64_lgrp_cnt(); __atomic_store_n(&g_rl_r72_cur_grp, (want_grp >= 0 && (uint32_t)want_grp < mx) ? (uint32_t)want_grp : 0u, __ATOMIC_RELEASE); }
     if (want_lk > 0) {
@@ -144,10 +170,10 @@ static void rl_r70_load_or_init_cfg(void)
     if (cfg_ver >= 2 && (raw_band == 1 || raw_band == 2)) __atomic_store_n(&g_rl_r70_pend_band, (raw_band == 2) ? 1 : 0, __ATOMIC_RELEASE);
     __atomic_store_n(&g_rl_r70_loading_cfg, 0u, __ATOMIC_RELEASE);
     __atomic_store_n(&g_rl_r70_want_ui_sync, 1u, __ATOMIC_RELEASE);
-    if (cfg_ver < 4) (void)rl_r70_write_cfg_file();
-    logf_("RL_R72_CFG_LOADED: ver=%d band=%u osm=%d lut=(%d,%d,%d) snd=%d cal=%d tmp=%d",
-          cfg_ver, (unsigned)rl_r60_get_wifi_band(), rl_r64_get_osm(),
-          rl_r64_get_lgrp(), rl_r64_get_look(), rl_r64_get_lsty(), rl_r64_get_snd(), rl_r64_get_cal(), rl_r64_get_tmp());
+    if (cfg_ver < 5) (void)rl_r70_write_cfg_file();
+    logf_("RL_R72_CFG_LOADED: ver=%d osm=%d lut=(%d,%d,%d) awb=%d raw=%d cal=(%d,%d) mon=%d fc=%d lock=%d",
+          cfg_ver, rl_r64_get_osm(), rl_r64_get_lgrp(), rl_r64_get_look(), rl_r64_get_lsty(),
+          rl_r64_get_awb(), rl_r64_get_raw(), rl_r64_get_cal(), rl_r64_get_tmp(), rl_r64_get_mon(), rl_r64_get_fc(), rl_r64_get_rlk());
 }
 
 static void rl_r70_load_sd_plugins(void)
@@ -222,6 +248,7 @@ static void rl_r70_try_init_sd_once(void)
     }
     if (!rl_r70_is_usb_busy()) {
         rl_r70_rescan_dual_assets_bg();
+        rl_r70_load_sd_falsecolor_cfg();
         rl_r70_load_or_init_cfg();
         if (has_p) rl_r70_load_sd_plugins();
     }
@@ -251,6 +278,7 @@ static void *rl_r70_worker_thread(void *arg)
                 __atomic_store_n(&g_rl_r70_cfg_dirty, 0u, __ATOMIC_RELEASE);
                 (void)rl_r70_write_cfg_file();
             }
+            rl_r70_flush_r83_logs_bg(__atomic_load_n(&g_rl_r70_killswitch, __ATOMIC_ACQUIRE));
         }
         sleep(1);
     }

@@ -72,10 +72,26 @@ static int rl_r38_phys_rw(uint32_t pa, void *buf, size_t len, int is_wr)
         volatile uint8_t *vp = (volatile uint8_t *)va + off;
         if (is_wr) {
             __sync_synchronize();
-            for (size_t i = 0u; i < chunk; ++i) vp[i] = p[done + i];
+            for (size_t i = 0u; i < chunk; ) {
+                if (((cur + (uint32_t)i) & 3u) == 0u && (chunk - i) >= 4u) {
+                    uint32_t w32; memcpy(&w32, p + done + i, 4u);
+                    *(volatile uint32_t *)(uintptr_t)(vp + i) = w32; i += 4u;
+                } else if (((cur + (uint32_t)i) & 1u) == 0u && (chunk - i) >= 2u) {
+                    uint16_t w16; memcpy(&w16, p + done + i, 2u);
+                    *(volatile uint16_t *)(uintptr_t)(vp + i) = w16; i += 2u;
+                } else { vp[i] = p[done + i]; i += 1u; }
+            }
             __sync_synchronize();
         } else {
-            for (size_t i = 0u; i < chunk; ++i) p[done + i] = vp[i];
+            for (size_t i = 0u; i < chunk; ) {
+                if (((cur + (uint32_t)i) & 3u) == 0u && (chunk - i) >= 4u) {
+                    uint32_t w32 = *(const volatile uint32_t *)(uintptr_t)(vp + i);
+                    memcpy(p + done + i, &w32, 4u); i += 4u;
+                } else if (((cur + (uint32_t)i) & 1u) == 0u && (chunk - i) >= 2u) {
+                    uint16_t w16 = *(const volatile uint16_t *)(uintptr_t)(vp + i);
+                    memcpy(p + done + i, &w16, 2u); i += 2u;
+                } else { p[done + i] = vp[i]; i += 1u; }
+            }
         }
         munmap(va, 4096u);
         done += chunk;
@@ -132,16 +148,23 @@ static const uint8_t *rl_r72_want_hr_bytes(const rl_r72_hr_site_t *s, uint32_t i
 {
     rl_r72_hr_desc_t d;
     if (!rl_r72_describe_os(hr_mode, &d)) return s->stock;
-    if (!d.is_hd && d.is_4k_out) return (idx >= 7u && idx <= 9u) ? s->patched : s->stock;
+    /* 4K 150M: 同步改写 4K rows 0/1/4 (29.97p/25p/23.98p) 码率位点 7/8/9/27/30 (sync #110) */
+    if (!d.is_hd && d.is_4k_out) {
+        if (idx >= 7u && idx <= 9u) return s->patched;
+        if (idx == 27u || idx == 30u) return k_rl_r72_rate20[d.tier];
+        return s->stock;
+    }
+    /* 4.9K -> 1080p 8/10-bit 4:2:2: 同步覆写 4K rows 0/1/4 (29.97p/25p/23.98p) 全部 26..31 位点 (sync #110) */
     if (!d.is_hd) {
-        if (idx >= RL_R72_HR_CORE_COUNT && idx != RL_R72_HR_DIM_SITE) return s->stock;
+        if (idx <= 5u || idx == RL_R72_HR_DIM_SITE) return s->patched;
+        if (idx == 6u || idx == 26u || idx == 29u)  return d.is_10b ? k_rl_r72_prof_10b : k_rl_r72_prof_8b;
+        if (idx == 10u || idx == 28u || idx == 31u) return d.is_10b ? k_rl_r72_sub_10b  : k_rl_r72_sub_8b;
         if (idx >= 7u && idx <= 9u) {
             if (d.tier == 3u) return rl_r72_r200_bytes(idx);
             return (d.tier == 2u) ? s->patched : s->stock;
         }
-        if (!d.is_10b && idx == 6u)  return k_rl_r72_prof_8b;
-        if (!d.is_10b && idx == 10u) return k_rl_r72_sub_8b;
-        return s->patched;
+        if (idx == 27u || idx == 30u) return k_rl_r72_rate20[d.tier];
+        return s->stock;
     }
     uint8_t k4_tier = (d.tier == 0u) ? 1u : d.tier;
     if (idx <= 5u || idx == RL_R72_HR_DIM_SITE || (idx >= 11u && idx <= 16u)) return s->patched;

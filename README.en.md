@@ -39,7 +39,7 @@
 | :---: | :---: | :---: |
 | ![Shooting Main UI](docs/assets/demo-shooting-ui.jpg) | ![New Vertical Menu](docs/assets/demo-new-menu.jpg) | ![Creative Look Shooting UI](docs/assets/demo-creative-look-fl.jpg) |
 
-> All photos above were taken on the developer's own white ZV-E10 (FW 2.03). The old README statement that "Creative Looks / LUTs are not yet wired up" is obsolete: **78 film looks (LIRO hardware 3D LUT + YAP hardware grain) are now live on real hardware**; see the capability matrix below and [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md).
+> All photos above were taken on the developer's own white ZV-E10 (FW 2.03). The old README statement that "Creative Looks / LUTs are not yet wired up" is obsolete: **100 film looks across 4 `.zplook` packs (LIRO hardware 3D LUT + YAP hardware grain) plus R80/R82/R83 monitor LUTs, false color, AWB tuning and recording auto-lock are now live on real hardware**; see the capability matrix below and [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md).
 
 ---
 
@@ -49,7 +49,7 @@
 
 Takes over Gen 5 ASTRA live inside the Gen 4 host process `im.elf` without rewriting `/usr`, without writing `/setting`, and without touching `WBI1`:
 
-- **64-entry modular source manifest**: `tools/build/build_ramlive.py` tracks 60 `src/` C/ASM modules + 3 helper scripts + the builder itself (64 entries total), enforcing `<= 300` lines per file. The output `build_out/appFwBoot_ramlive.so` (`446,272 B`, ARMv7 Thumb-2, `e_flags=0x05000002`, `GLIBC <= 2.4`) exports only `astra_ramlive_trigger`.
+- **70-entry modular source manifest**: `tools/build/build_ramlive.py` tracks all 70 pure-RAM modules, enforcing `<= 300` lines per file. The output `prebuilt/armv7/appFwBoot_ramlive.so` (`514,348 B`, `sha256=f3326b8de849ba5d...`, ARMv7 Thumb-2, `e_flags=0x05000002`, `GLIBC <= 2.4`, containing **H10–H21** true STR wake, mechanical shutter/EFCS, full-spec RAW playback, Spot:L tracking & 3× pan / 2× pinch zoom plus **R80–R83** extensions) exports only `astra_ramlive_trigger`.
 - **Dedicated 16 MB worker thread stack**: Safely survives all 2,730 `.init_array` global constructors in `appFw.so` (up to 3.28 MB in a single frame), avoiding default small-stack overflow and 32-bit VMA exhaustion in `im.elf`. `__assert_fail` / `abort` are made non-fatal, and `condition_variable::wait` gets a timeout fallback.
 - **Zero `/setting` writes with an in-memory config shadow**: `r27_backup.h` intercepts Gen 5 `Backup_nread_multi` and every `Backup_write/sync/reset` GOT slot, so Gen 5 configuration lives only in a RAM shadow and never pollutes the Gen 4 `/setting` factory calibration (`M05` statically verifies zero `/setting` write paths).
 - **No on-disk modification to `im.elf` / `libObj.so` / `viewUnified2.so`**: Only in-memory `libMWF.so` COW shadow patching and a bind mount of `/log/astra_g5/share/app` are used; the Gen 4 host, lens communication, touch (`0x026c`) and hardware GLES are handed over seamlessly after `g4_handoff_real_device` quiesces the Gen 4 RM stack in reverse order.
@@ -83,8 +83,9 @@ Takes over Gen 5 ASTRA live inside the Gen 4 host process `im.elf` without rewri
 
 | Artifact | Path | Size (Bytes) | SHA-256 (first 16) | Notes |
 | :--- | :--- | ---: | :--- | :--- |
-| RAM-Live booter | `build_out/appFwBoot_ramlive.so` | 446,272 | `b897e9951d240263` | `M01..M09 PASS`; sole export `astra_ramlive_trigger` |
-| H8 routing shim | `build_out/viewUnified4_astra.so` | 20,040 | `3a0da95cd00803c2` | 83 exported symbols; `GLIBC_2.4`; zero ctor disk writes |
+| RAM-Live booter | `prebuilt/armv7/appFwBoot_ramlive.so` | 514,348 | `f3326b8de849ba5d` | `M01..M09 PASS`; H10–H21 & R80–R83; sole export `astra_ramlive_trigger` |
+| H8 routing shim | `prebuilt/armv7/viewUnified4_astra.so` | 20,040 | `3a0da95cd00803c2` | 83 exported symbols; `GLIBC_2.4`; zero ctor disk writes |
+| Pure-USB 6-rank TX | `prebuilt/armv7/astra_usb_v4_tx` | 13,032 | `88f7b2da37d8b763` | `/usr ro` `O_DIRECT` 6-rank tear-safe writer (`WBI1` + `WBI_DROPPED/NORM`) |
 | H8 target `/usr` image | `build_out/nflasha15_v4shim.bin` | 314,572,800 | `f27687e2eb8354f0` | `V01..V08 PASS`; 5 × 256 KiB differential chunks |
 | Stock `/usr` baseline | `firmware/backup/nflasha15.bin` | 314,572,800 | `d9ad99548522727a` | FW 2.03 (`30110_06.2026060501`); `--diff-from` base |
 | Stock `WBI1` backup | `firmware/backup/nflasha5.bin` | 62,914,560 | `aa584ec93b17f786` | First 4 bytes `WBI1`; read-only reference, never written by normal flashing |
@@ -129,7 +130,7 @@ flowchart LR
 ## Full-Ecosystem Hardware Capability Matrix
 
 > [!TIP]
-> **NOW LIVE: Pico-Free & Zig-Free Pure-USB 4-Step Install & Symmetric Restore (`astra_usb.py`)** — No RP2040 Pico injector and no `ziglang` toolchain required (`prebuilt/armv7/` ships 8 zero-proprietary-byte GPL-3.0 ARMv7 binaries + 78 `.zplook` film looks derived from `nolan2628/ZVE10-Plugin`). Run `uv run python astra_usb.py import-gen5 --from <ZV1M2_UNPACKED_DIR>` → `doctor` (bind Zadig `WinUSB` to **both** `054C:0D95` and `054C:0336` on Windows, keep `MAPS_V4_HITS=0` by not pressing `Fn`/`C1` before USB) → `install --confirm` (default `--c1-idx 63` Self-timer during Bracket for single-press `C1` entry, with H11–H13 touch/playback optimizations) → `restore --confirm`. For AI-assisted pitfall-free flashing, paste the prompt from **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** into Claude Code, Cursor, Codex, or Gemini CLI.
+> **NOW LIVE: Pico-Free & Zig-Free Pure-USB 4-Step Install & Symmetric Restore (`astra_usb.py`)** — No RP2040 Pico injector and no `ziglang` toolchain required (`prebuilt/armv7/` ships 8 zero-proprietary-byte GPL-3.0 ARMv7 binaries + 4 packs / 100 `.zplook` film looks derived from `nolan2628/ZVE10-Plugin`, with H16 supporting both `WBI1` and `WBI_DROPPED/NORM` baselines). **Important physical prerequisites**: attach an **E-mount lens** before flashing or booting into Gen 5, and always boot in Gen 4 **Still Image (Photo) mode** before pressing `C1` (do **not** press `C1` from Gen 4 Movie or S&Q mode; switch to video/S&Q after entering Gen 5). Run `uv run python astra_usb.py import-gen5 --from <ZV1M2_UNPACKED_DIR>` → `doctor` (bind Zadig `WinUSB` to **both** `054C:0D95` and `054C:0336` on Windows, keep `MAPS_V4_HITS=0` by not pressing `Fn`/`C1` before USB) → `install --confirm` (default `--c1-idx 63` Self-timer during Bracket for single-press `C1` entry in Photo mode, with **H14–H21** true STR wake, mechanical shutter/EFCS, full-spec RAW playback, Spot:L tracking & 3× pan / 2× pinch zoom plus **R80–R83** monitor/AWB extensions) → `restore --confirm`. For AI-assisted pitfall-free flashing, paste the prompt from **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** into Claude Code, Cursor, Codex, or Gemini CLI.
 
 ### Cross-Generation Capture Core
 
@@ -137,7 +138,10 @@ flowchart LR
 | :--- | :--- | :--- |
 | **LIRO TX/RX alignment** | `0x204e` batch init alignment; TX frame `1796 B -> 1695 B` (delete `+0x63c` bytes and shift left to align 171 sub-items) | `r20.h`, `r21_tx.h` |
 | **VDF path** | Mute and display paths re-issued in pairs; leaving playback does not black out the viewfinder | `r22_vdf.h`, `r44_pb_sht.h` |
-| **Still capture to card** | Gen 5 stills write to card normally; `mpr::RecordStill` and `DmmMemInfo` stay clean | `r26_stillrec.h`, `r27_backup.h` |
+| **Real mechanical shutter / EFCS & zero missed shots (H18v6)** | Aligns AV-CAM `0x4105/0x4099/0x40e3` hardware values with release-priority auto-seeding and removes `0x4049 mask=0x8000` unlock drops for reliable single & burst mechanical/EFCS shooting | `r78_shutter.h`, `r21_tx.h`, `appFwBoot_g4host.c` |
+| **Full-spec RAW (`.ARW`) recording & fast playback (H19v2 / H20)** | Fixes cross-gen `0x1006 RawInfo` slot alignment (new `.ARW` files match Sony stock spec), remaps Gen 5 DMM types `0x063b..0x06ff`, and adds `mpr_ReadStillImage` fallback to eliminate freezes and "Unable to display" | `r26_stillrec.h`, `r24_mp5.h`, `r44_pb_sht.h`, `wait.h` |
+| **True STR sleep & instant wake in Gen 5 (H15 / H17v5 / H20 / H21)** | Releases Gen 4 UPM queue handles so `OFF` enters true low-power STR sleep (20 s heavy-load flush guard), and `ON` wakes straight into Gen 5 with bridged `InfraInput/InfraTp/egl*DMP/fbrm_sus/res` and zero post-wake VDF slowdown | `r73_remocon.h`, `r24_g4rm.h`, `r37_ui60.h`, `wait.h`, `g4host_bridge_media.h` |
+| **Still capture to card** | Gen 5 JPG/RAW stills write to card normally; `mpr::RecordStill` and `DmmMemInfo` stay clean with RAM-only config shadow | `r26_stillrec.h`, `r27_backup.h` |
 | **Single-card movie recording** | Record start/stop and single-card write parameter correction | `r28_movierec.h`, `r30_rec.h` |
 | **AIF audio stride translation** | Gen4 AVBBC `AudioInfo` (24 B / `0x18`) → Gen5 `libmp5` (64 B / `0x40`) shadow ring translation, suppressing invalid KLV | `r32_aif_shim.h` |
 | **UIPC stall elimination** | Bypasses `adf_set/get_mic_directivity`, removing the 3–4 s stall on record start/stop | `r35.h` |
@@ -148,7 +152,8 @@ flowchart LR
 
 | Capability | Hardware Behavior | Key Source / Parameters |
 | :--- | :--- | :--- |
-| **78 film looks + YAP grain** | Derived from `nolan2628/ZVE10-Plugin` (GPL-3.0): LIRO hardware 3D LUT + 24-coefficient color matrix; three-layer architecture streams `2604 B` per look on demand; five-level YAP hardware film grain; prefers SD `B:/ASTRA/luts` with read-only `/log/astra_g5/luts` fallback; 3 `.zplook` packs: `01_default_56.zplook` (56 looks), `02_fuji_12.zplook` (12 looks), `03_arri_10.zplook` (10 looks) | `r72_lut.h`, `r72_lut_hw.h`, `r72_lut_blob.h`, `r70_sdcore.h` |
+| **100 film looks + YAP grain** | Derived from `nolan2628/ZVE10-Plugin` (GPL-3.0): LIRO hardware 3D LUT + 24-coefficient color matrix; three-layer architecture streams `2604 B` per look on demand; five-level YAP hardware film grain; prefers SD `B:/ASTRA/luts` with read-only `/log/astra_g5/luts` fallback; 4 `.zplook` packs: `01_default_67.zplook` (67), `02_fuji_12.zplook` (12), `03_arri_10.zplook` (10), `04_vlog_alchemy_11.zplook` (11) | `r72_lut.h`, `r72_lut_hw.h`, `r72_lut_blob.h`, `r72_lut_dec.h`, `r70_sdcore.h` |
+| **AWB tuning / RAW bit-depth / Monitor LUTs + False Color / Rec Auto-Lock (R80–R83)** | Derived from `nolan2628/ZVE10-Plugin` (GPL-3.0): RAM-only AWB white/ambience priority & 3-mode RAW bit-depth (default off); 10 LCD-only Log/HLG/Cine monitor curves & exposure false color; record-edge auto AWB/AE lock with CSV/JSONL sidecar logs | `r80_avcam_patch.h`, `r82_monitor.h`, `r83_assist.h` |
 | **33-site video oversampling (8 levels)** | Synced from `nolan2628/ZVE10-Plugin` (GPL-3.0): 33 AV-CAM oversampling sites + 8 adjustable modes; OpenGate fully removed and video-to-still race conditions fixed | `r38_og.h`, `r72_hires_tbl.h`, `r37_video.h` |
 | **Real-time rear LCD calibration** | Synced from `nolan2628/ZVE10-Plugin` (GPL-3.0): read-only VPH parameter backup via `/dev/mem`, applied on a `640×480 RGBA4444` overlay at an 80 ms cadence; zero `/setting` writes | `r40_cal.h`, `r54_menu_render.h` |
 | **Custom WAV shutter sound + 16-level volume** | Real-time WAV → Sony F0 (24 kHz / 32 B blocks) transcode with `<0.5 ms` inline playback; prefers SD `B:/ASTRA/sounds` with `/log/astra_g5/sounds` fallback; 16 menu volume levels `raw=0..15` map to UI `15..0` | `r40_snd.h`, `r40_snd_data.h`, `r43_sdwav.h`, `r75_touch_snd.h`, `r78_shutter.h` |
@@ -158,7 +163,7 @@ flowchart LR
 
 | Capability | Hardware Behavior | Key Source / Parameters |
 | :--- | :--- | :--- |
-| **60 Hz refresh + single-tap touch everywhere** | Frame thresholds `9900/9901 us` + `16.67 ms` phase-locked loop; fixes the signed `tmout_ms=-1` static-menu freeze; `GestureAnalyzer` 300 ms→15 ms, tap radius 5 px→28 px, `MenuTab` timer 300 ms→60/80 ms, `MenuItem+0x3f8` click passthrough, so top-level menus and the live-view bottom bar respond on the first tap | `r37_ui60.h`, `r38_ui.h`, `r38_canvas.h`, `r38_font.h`, `r54_menu_render.h`, `r75_touch_snd.h` |
+| **60 Hz + zero menu skip + Spot:L tracking + 3× pan / 2× pinch zoom (H14 / H20 / H21)** | Frame thresholds `9900/9901 us` + `16.67 ms` PLL; eliminates native menu double-buffer frame skipping; lowers Spot:L drag slop to `2 px` with full-edge drag lock; adds `3×` zoomed pan gain, symmetric `(d_curr/d_orig)^2` `2×` pinch zoom sensitivity and per-slot multi-touch isolation | `r37_ui60.h`, `r35.h`, `r75_touch_snd.h`, `r38_ui.h`, `r54_menu_render.h` |
 | **Native "★ My Menu" (Tab[0]) integration** | 9 extension capabilities natively merged: 8-level oversampling, ISO AUTO min shutter speed, 12 look groups, 26 film looks, 10 intensity/grain levels, shutter sound, calibration, color temperature, restore; dedicated string IDs `0x02ff1000..0x02ff133f` prevent stale labels | `r64_mymenu.h`, `r74_minss.h` |
 | **Native hidden hardware menu & custom keys/dials** | Unlocks the ZV-E10 control dial + rear dial / My Dial dual encoders; 106 native hidden hardware menu items and custom key/dial function tables (`model_id=5` permission sync) | `r76_hw_menu.h`, `r76_dial.h` |
 | **Wi-Fi 5 GHz dual-band + BLE app / remote closure** | Overrides the CN single-band NVRAM with dual-band `bcm4339_*_05.txt` (2.4G ch1..13 + 5G ch36..48/149..165); zero-leak virtualization of missing ODL modules and BLE pairing pass-through; fixes `0x02b1da70` SSDP broadcast and the `W01` QR page (`0x01b5 -> 0x01b4`); releases the Gen 4 `ObjRemote` queue `0x01690472` to enable phone remote control | `r60_wifi5g.h`, `r60_ble_app.h`, `r61_wireless.h`, `r62_net_menu.h`, `r65_sm_remote.h`, `r67_sm_qr.h`, `r73_remocon.h` |
@@ -189,7 +194,7 @@ flowchart LR
 | **Lock Gen 4 for this boot** | Hold `MENU` and press `C1` after boot | The six gates recognize the physical rescue key and deny Gen 5, writing a session lock to `/tmp_network/s4` (pure-RAM tmpfs); later single `C1` presses pass through to stock Gen 4 with zero overhead, and a power cycle clears the lock |
 | **SD-card offline disable** | Place an empty `ASTRA_OFF` file in the SD-card root | Stays in Gen 4 while the card is inserted (`GATE1B_SD_OFF`); remove the card or file to re-enable |
 | **Automatic fuse on repeated failure** | Two consecutive Gen 5 boots without stable frames (`fail_v2 >= 2`) | Fails closed and stays in stock Gen 4; `fail_v2` is atomically cleared once Gen 5 produces stable frames |
-| **PC-free one-shot reset** | Place `ASTRA_RESET` in the SD-card root and press `C1` once after boot | Clears `/log/astra_state/fail_v2` and removes the fuse marker, lifting the two-failure fuse without a PC. Alternative: hold `PLAY + DELETE` and press `C1` (the SD-card `ASTRA_RESET` token is preferred in some Gen 4 live-view states) |
+| **PC-free one-shot reset** | With a lens attached and camera rebooted in Gen 4 **Still Image (Photo) mode**: hold `PLAY + DELETE` and press `C1`, or place `ASTRA_RESET` in the SD-card root and press `C1` once after boot | Clears `/log/astra_state/fail_v2` and removes the fuse marker, lifting the two-failure fuse without a PC |
 | **USB debug-state protection** | Detects a host PC USB data connection at boot | Stays in Gen 4 maintenance mode automatically; a pure power-bank supply does not trip it (can be explicitly overridden via `/log/astra_state/allow_usb_boot`) |
 
 ### 2. Hardware Fallback: RP2040 Pico Open-Drain Injection & Fastboot Recovery
@@ -361,7 +366,7 @@ uv run --with pyelftools python tools/build/p2_patch_soname.py
 uv run --with ziglang --with pyelftools python tools/build/build_v4_shim_image.py
 ```
 
-Expected artifacts: `build_out/appFwBoot_ramlive.so` (446,272 B), `build_out/viewUnified4_astra.so` (20,040 B), and `build_out/nflasha15_v4shim.bin` (314,572,800 B, 5 differential 256 KiB chunks), ending with `PASS | V01..V08 校验完成 (失败=[])`.
+Expected artifacts: `build_out/appFwBoot_ramlive.so` (514,348 B), `build_out/viewUnified4_astra.so` (20,040 B), and `build_out/nflasha15_v4shim.bin` (314,572,800 B, 5 differential 256 KiB chunks), ending with `PASS | V01..V08 校验完成 (失败=[])`.
 
 #### Gate G0: Host Offline Artifact Hashes & Dry-Run Precheck (no camera)
 
@@ -375,7 +380,7 @@ EXPECTED = {
     "firmware/backup/nflasha15.bin": (314572800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
     "build_out/nflasha15_v4shim.bin": (314572800, "f27687e2eb8354f0d9b845d01a814ad9a41030d6de9ac0db03868f04dcccc83f"),
     "build_out/viewUnified4_astra.so": (20040, "3a0da95cd00803c2ac215759720c698d5759eb8df12dfede0e1f883d2dd0888d"),
-    "build_out/appFwBoot_ramlive.so": (446272, "b897e9951d240263265568c50b1dab6280644a4e2ce310a3aebae5137ee6ce4b"),
+    "prebuilt/armv7/appFwBoot_ramlive.so": (514348, "f3326b8de849ba5deb5d4e3574a2699db22ab426f576318105ca4f2116190e10"),
     "tools/flash/hardware/stage1.bin": (7636, "8573b5d1a1e18b0b71269d3f163f9fec56ecbbd9544693a5b73687968bab9f19"),
 }
 for rel, (exp_sz, exp_sha) in EXPECTED.items():
@@ -401,7 +406,7 @@ uv run --with pyusb --with libusb-package python tools/flash/flash_robust.py `
 
 #### Gate G1: Camera Physical Preconditions
 
-- Camera battery at least 2 bars (≥ 50%).
+- **E-mount lens attached**, camera set to Gen 4 **Still Image (Photo) mode**, and battery at least 2 bars (≥ 50%).
 - In the stock Gen 4 menu, set **Custom Key (Shooting) → `C1` to "Picture Profile"** (corresponding to `idx=51` `ViewPictureProfileToInstance`); physical `Fn` always stays on `idx=28` `ViewFnMenuToInstance` native passthrough to the Gen 4 quick menu. Cycle `OFF -> ON` once to save the binding.
 - Optional: with the camera booted in Gen 4 USB mode, idempotently re-run `uv run python tools/flash/ramlive_launch.py stage-booter`; all `[SKIP]` lines confirm `/log/astra_g5` assets are consistent (~5 s).
 
@@ -544,7 +549,7 @@ After `PASS | FULL_300MB_NFLASHA15_AND_WBI1_100%_VERIFIED`: **unplug all USB / P
 
 #### Gate G6: Hardware Cold / Warm Dual-Path Acceptance Matrix
 
-> Always unplug the computer USB data cable when testing single-`C1` Gen 5 entry; with a PC USB connection attached, the gates may treat the boot as a debug rescue state and stay in Gen 4.
+> When testing single-`C1` Gen 5 entry, ensure an **E-mount lens is attached**, unplug the computer USB data cable, and boot in Gen 4 **Still Image (Photo) mode** (do not press `C1` from Gen 4 Movie or S&Q mode).
 
 | # | Test Path | User Action | Expected Result (Pass Criteria) |
 | :---: | :--- | :--- | :--- |
@@ -590,7 +595,7 @@ After `PASS | FULL_300MB_NFLASHA15_AND_WBI1_100%_VERIFIED`: **unplug all USB / P
 This project builds on the following open-source research and engineering efforts. Our thanks go to the upstream authors and communities:
 
 - [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public) (GPL-3.0) — Upstream baseline architecture and early cross-generation porting engineering (including the `camtool` upstream; see [CITATION.cff](CITATION.cff)).
-- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin) (GPL-3.0) — Upstream source of the 3 `ZPLOOK01` film look packs (78 looks, incl. `01_default_56.zplook`), LIRO hardware 3D LUT / color matrix hook and SHM ABI (`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h`), 33-site video oversampling tables (`r72_hires_tbl.h` / `r38_og.h`), and rear LCD VPH calibration fixes (`r40_cal.h`).
+- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin) (GPL-3.0) — Upstream source of the 4 `ZPLOOK01` film look packs (100 looks: `01_default_67.zplook`, `02_fuji_12.zplook`, `03_arri_10.zplook`, `04_vlog_alchemy_11.zplook`), LIRO hardware 3D LUT / color matrix hook and SHM ABI (`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h` / `r72_lut_dec.h`), 33-site video oversampling tables (`r72_hires_tbl.h` / `r38_og.h`), rear LCD VPH calibration fixes (`r40_cal.h`), and AWB/RAW bit-depth/monitor LUT/false color/auto-lock (`r80_avcam_patch.h` / `r82_monitor.h` / `r83_assist.h`).
 - [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) (MIT) — Sony mirrorless Fastboot protocol, `stage1.bin` / `stage2-flash.bin` 1 MiB Sparse flashing, and Darwin `0x16` hardware keepalive.
 - [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods) (GPL-3.0) — Source of the ISO AUTO minimum shutter speed port (`r74_minss`).
 - [chocotan/zve10-qemu](https://github.com/chocotan/zve10-qemu) — QEMU `-M zve10` machine model and ZV-E10 emulation environment.

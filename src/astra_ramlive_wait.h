@@ -17,8 +17,10 @@
 
 #define RAMLIVE_FUT_WAIT_OFF       0x02874798u
 #define RAMLIVE_FUT_WAIT_TMO_MS    600u
-#define RAMLIVE_FUT_WAIT_PB_MS     950u  /* 回放 PbStop/PbStart/ReadStillImage/wait_all 正常 <120ms，950ms 防 3s utimer 卡死 */
+#define RAMLIVE_FUT_WAIT_PB_MS     950u  /* 回放 PbStop/PbStart/wait_all 正常 <120ms，950ms 防 3s utimer 卡死 */
 #define RAMLIVE_FUT_WAIT_SLOW_MS   3500u /* 物理 SD 卡 mpr::Load / Repair 需要 ~0.9..2s，防 600ms 误提前放行 */
+#define RAMLIVE_FUT_WAIT_READ_MS   4500u /* H19: mpr::ReadStillImage (+0x2b8c388) 读 24MB RAW(.ARW) 需 ~1.35s，防 950ms 误截断与队列错位 */
+#define RAMLIVE_FUT_WAIT_PWROFF_MS 20000u /* H20: 关机 STR 握手 (+0x2bbd0d4 等 0x00920147) 在 SD 卡刷 RAW 时需 >6.8s，禁 3500ms 提前发 0x0092014a */
 #define RAMLIVE_DMM_ALLOC0_OFF     0x02b74234u
 #define RAMLIVE_DMM_ALLOC1_OFF     0x02b743d4u
 #define RAMLIVE_DMM_ALLOC_CORE_OFF 0x02b74098u
@@ -41,6 +43,7 @@ static void ramlive_r34_mic_dir_noop(void *self)
 
 typedef int (*rl_dmm_alloc_core_fn_t)(uint32_t unit_type, uint32_t mode, uint32_t *out_res);
 typedef uint32_t (*rl_dmm_err_conv_fn_t)(int raw_rc);
+static int ramlive_release_single_dmm_unit_if_held(uint32_t req_type);
 
 static void ramlive_dmm_alloc_obs_mode(const uint32_t *in_req, uint32_t *out_res,
                                        uint32_t mode, volatile uint32_t *p_cnt, const char *tag)
@@ -58,6 +61,7 @@ static void ramlive_dmm_alloc_obs_mode(const uint32_t *in_req, uint32_t *out_res
                           ? rl_r40_remap_avsound_path((const char *)(uintptr_t)ut) : NULL;
     uint32_t eff_ut = snd_remap ? (uint32_t)(uintptr_t)snd_remap
                                 : ((ut == 0x0000064du) ? 0x000e0b00u : ut);
+    if (!snd_remap) (void)ramlive_release_single_dmm_unit_if_held(eff_ut);
     int raw_rc = pCore(eff_ut, mode, out_res);
     uint32_t err = pConv(raw_rc);
     if (rl_ptr_ok((uintptr_t)out_res)) out_res[5] = err;
@@ -103,11 +107,15 @@ static void *ramlive_future_wait_timed(void *fut)
     unsigned long lr_off = (g_appfw_base && lr >= g_appfw_base)
                          ? (unsigned long)((lr & ~(uintptr_t)1u) - g_appfw_base)
                          : 0ul;
-    uint32_t tmo_ms = (lr_off >= 0x02bb3700ul && lr_off < 0x02bb3900ul)
-                    ? RAMLIVE_FUT_WAIT_TMO_MS
-                    : (((lr_off >= 0x02b8bd00ul && lr_off < 0x02b8c900ul) || lr_off == 0x028747e0ul)
-                        ? RAMLIVE_FUT_WAIT_PB_MS
-                        : RAMLIVE_FUT_WAIT_SLOW_MS);
+    uint32_t tmo_ms = (lr_off == 0x02bbd0d4ul)
+                    ? RAMLIVE_FUT_WAIT_PWROFF_MS
+                    : ((lr_off == 0x02b8c388ul)
+                        ? RAMLIVE_FUT_WAIT_READ_MS
+                        : ((lr_off >= 0x02bb3700ul && lr_off < 0x02bb3900ul)
+                            ? RAMLIVE_FUT_WAIT_TMO_MS
+                            : (((lr_off >= 0x02b8bd00ul && lr_off < 0x02b8c900ul) || lr_off == 0x028747e0ul)
+                                ? RAMLIVE_FUT_WAIT_PB_MS
+                                : RAMLIVE_FUT_WAIT_SLOW_MS)));
 
     pthread_mutex_lock(mtx);
     uintptr_t res = *p_res;
@@ -145,6 +153,9 @@ static void *ramlive_future_wait_timed(void *fut)
         return (void *)res;
     }
     if (timed_out) {
+        if (lr_off == 0x02b8c388ul) {
+            __atomic_store_n(&g_rl_r52_readstill_tmo_tid, (long)syscall(SYS_gettid), __ATOMIC_RELEASE);
+        }
         uint32_t tmo = __sync_add_and_fetch(&g_rl_fut_tmo_cnt, 1u);
         if (tmo <= 30u || (tmo % 20u) == 0u) {
             unsigned long off = lr_off ? lr_off : (unsigned long)lr;

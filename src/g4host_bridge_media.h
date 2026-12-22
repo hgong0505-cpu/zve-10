@@ -1184,6 +1184,11 @@ static int g4media_hook_rpc_12001(void *param_in, uint32_t *status_out)
 }
 
 /** 3. StopTemp (0x02b734d8, Cmd 0x12002) */
+static inline void g4media_reset_str_wake_state(void)
+{
+    __atomic_store_n(&g4media_injected_mask, 0u, __ATOMIC_RELEASE);
+}
+
 static int g4media_hook_rpc_12002(void *param_in, uint32_t *status_out)
 {
     uint32_t slot_val = param_in ? *(const volatile uint32_t *)param_in : 0u;
@@ -1199,6 +1204,11 @@ static int g4media_hook_rpc_12002(void *param_in, uint32_t *status_out)
         g4media_probe_phys_card_present_in_g4(slot_val, NULL, 0u, NULL)) {
         *status_out = 0u;
     }
+#ifdef ZVE10_RAMLIVE
+    if (g4media_is_allowed_slot1_media(slot_val)) {
+        g4media_reset_str_wake_state();
+    }
+#endif
     return rc;
 }
 

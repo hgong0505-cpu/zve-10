@@ -51,7 +51,7 @@ static inline int rl_r21_is_imaging_tx_cmd(uint8_t sub, uint16_t cmd)
         case 0x401du: case 0x401eu: case 0x4023u: case 0x402au:
         case 0x4031u: case 0x4032u: case 0x4038u: case 0x4042u:
         case 0x4043u: case 0x4044u: case 0x4045u: case 0x4049u:
-        case 0x406bu: case 0x406cu: case 0x4074u: case 0x408bu:
+        case 0x406bu: case 0x406cu: case 0x4073u: case 0x4074u: case 0x408bu:
         case 0x4099u: case 0x40e0u: case 0x40e3u: case 0x4104u:
         case 0x4105u: case 0x412eu: case 0x412fu:
             return 1;
@@ -76,8 +76,8 @@ static inline int rl_r47_is_own_sht_pkt(const uint8_t *pkt, uint32_t len)
 static inline int rl_r21_needs_adapt(uint8_t sub, uint16_t cmd)
 {
     if (sub != 5u) return 0;
-    return (cmd == 0x4049u || cmd == 0x4074u || cmd == 0x412eu || cmd == 0x400eu || cmd == 0x4044u ||
-            cmd == 0x401bu || cmd == 0x4099u || cmd == 0x40e3u ||
+    return (cmd == 0x4049u || cmd == 0x4073u || cmd == 0x4074u || cmd == 0x412eu || cmd == 0x400eu ||
+            cmd == 0x4044u || cmd == 0x401bu || cmd == 0x4099u || cmd == 0x40e3u ||
             cmd == 0x4105u || rl_r37_is_video_adapt_cmd(cmd));
 }
 
@@ -86,42 +86,31 @@ typedef uintptr_t (*rl_r21_disp_send_fn_t)(uintptr_t qid, const uint8_t *pkt, ui
 
 static inline void rl_r23_adapt_4074_fields(uint8_t *fixed, uint32_t seq, uint32_t scr)
 {
-    uint16_t t_0e = rl_r21_u16le(fixed, 0x04cu);
-    uint16_t t_99 = rl_r21_u16le(fixed, 0x32bu);
-    uint16_t t_e3 = rl_r21_u16le(fixed, 0x4b2u);
-    uint16_t t_05 = rl_r21_u16le(fixed, 0x569u);
+    uint16_t t_0e = rl_r21_u16le(fixed, 0x04cu), t_73 = rl_r21_u16le(fixed, 0x2d8u);
+    uint16_t t_99 = rl_r21_u16le(fixed, 0x32bu), t_e3 = rl_r21_u16le(fixed, 0x4b2u), t_05 = rl_r21_u16le(fixed, 0x569u);
 
-    uint8_t dm0e = fixed[0x052u];
-    uint8_t sp0e = fixed[0x053u];
+    uint8_t dm0e = fixed[0x052u], sp0e = fixed[0x053u];
     uint32_t cnt0e = rl_r21_u32le(fixed, 0x054u);
-    if (t_0e == 0x400eu) {
-        __atomic_store_n(&g_rl_r23_drive_mode, (uint32_t)dm0e, __ATOMIC_RELEASE);
-    }
+    if (t_0e == 0x400eu) __atomic_store_n(&g_rl_r23_drive_mode, (uint32_t)dm0e, __ATOMIC_RELEASE);
 
-    uint8_t orig_e3 = (t_e3 == 0x40e3u) ? fixed[0x4b8u] : 0u;
-    uint8_t orig_05 = fixed[0x56fu];
+    uint8_t orig_e3 = (t_e3 == 0x40e3u) ? fixed[0x4b8u] : 0u, orig_05 = fixed[0x56fu], orig_99 = fixed[0x331u];
+    uint8_t o73s = fixed[0x2deu], o73c = fixed[0x2dfu], w73s = 1u, w73c = 1u;
     if (t_e3 == 0x40e3u) __atomic_store_n(&g_rl_r47_app_e3, orig_e3 ? 1u : 0u, __ATOMIC_RELEASE);
     if (t_05 == 0x4105u) __atomic_store_n(&g_rl_r47_app_05, (uint32_t)orig_05, __ATOMIC_RELEASE);
 
-    uint8_t w05 = 1u, w99 = 1u, sil_e3 = 0u;
+    uint8_t w05 = 0u, w99 = 1u, sil_e3 = 0u;
     (void)rl_r78_get_shutter_hw_cfg(&w05, &w99, &sil_e3);
-    if (t_e3 == 0x40e3u) {
-        fixed[0x4b8u] = sil_e3;
-        __atomic_store_n(&g_rl_r23_silent_mode, (uint32_t)sil_e3, __ATOMIC_RELEASE);
-    }
-    if (t_05 == 0x4105u) {
-        fixed[0x56fu] = w05;
-    }
-    uint8_t orig_99 = fixed[0x331u];
-    if (t_99 == 0x4099u) {
-        fixed[0x331u] = w99;
-    }
+    rl_r78_get_af_pri(&w73s, &w73c);
+    if (t_73 == 0x4073u) { fixed[0x2deu] = w73s; fixed[0x2dfu] = w73c; }
+    if (t_e3 == 0x40e3u) { fixed[0x4b8u] = sil_e3; __atomic_store_n(&g_rl_r23_silent_mode, (uint32_t)sil_e3, __ATOMIC_RELEASE); }
+    if (t_05 == 0x4105u) fixed[0x56fu] = w05;
+    if (t_99 == 0x4099u) fixed[0x331u] = w99;
 
     if (seq <= 16u) {
-        logf_("RL_R23_4074_CAP #%u [scr=0x%x]: tags=(%04x,%04x,%04x,%04x) "
+        logf_("RL_R23_4074_CAP #%u [scr=0x%x]: tags=(%04x,%04x,%04x,%04x,%04x) "
               "dm0e=(%u,%u,%u) mf=(%02x,%02x,%02x,%02x) c1c=(%02x,%02x) d1d=(%02x,%02x,%02x) "
-              "e1e=%02x s32=(%02x,%02x) sil=%u efcs99=(%u->%u) sht05=(%u->%u)",
-              seq, scr, t_0e, t_99, t_e3, t_05,
+              "e1e=%02x s32=(%02x,%02x) sil=%u efcs99=(%u->%u) sht05=(%u->%u) p73=(%u->%u,%u->%u)",
+              seq, scr, t_0e, t_73, t_99, t_e3, t_05,
               (unsigned)dm0e, (unsigned)sp0e, (unsigned)cnt0e,
               (unsigned)fixed[0x098u], (unsigned)fixed[0x0a1u],
               (unsigned)fixed[0x0b3u], (unsigned)fixed[0x0bcu],
@@ -129,7 +118,8 @@ static inline void rl_r23_adapt_4074_fields(uint8_t *fixed, uint32_t seq, uint32
               (unsigned)fixed[0x0d3u], (unsigned)fixed[0x0d4u], (unsigned)fixed[0x0d5u],
               (unsigned)fixed[0x0deu], (unsigned)fixed[0x162u], (unsigned)fixed[0x163u],
               (unsigned)sil_e3, (unsigned)orig_99, (unsigned)fixed[0x331u],
-              (unsigned)orig_05, (unsigned)fixed[0x56fu]);
+              (unsigned)orig_05, (unsigned)fixed[0x56fu],
+              (unsigned)o73s, (unsigned)fixed[0x2deu], (unsigned)o73c, (unsigned)fixed[0x2dfu]);
     }
 }
 
@@ -200,8 +190,21 @@ static __attribute__((noinline)) uintptr_t rl_r21_send_adapted(
         return orig_fn(qid, pkt, len, a3, a4, a5);
     }
 
+    if (cmd == 0x4073u && len >= 10u) {
+        uint8_t ws = 1u, wc = 1u;
+        rl_r78_get_af_pri(&ws, &wc);
+        if (pkt[8u] != ws || pkt[9u] != wc) {
+            uint8_t fix73[12];
+            memcpy(fix73, pkt, 10u);
+            fix73[8u] = ws; fix73[9u] = wc;
+            return orig_fn(qid, fix73, len, a3, a4, a5);
+        }
+        return orig_fn(qid, pkt, len, a3, a4, a5);
+    }
+
     if (cmd == 0x4044u) {
         if (rl_r78_check_release_block(0) != 0) return 0u;
+        rl_r78_on_tx_4044();
         return orig_fn(qid, pkt, len, a3, a4, a5);
     }
 
@@ -245,7 +248,7 @@ static __attribute__((noinline)) uintptr_t rl_r21_send_adapted(
 
     if (cmd == 0x4105u && len == 9u) {
         __atomic_store_n(&g_rl_r47_app_05, (uint32_t)pkt[8u], __ATOMIC_RELEASE);
-        uint8_t want = 1u, we3 = 0u;
+        uint8_t want = 0u, we3 = 0u;
         (void)rl_r78_get_shutter_hw_cfg(&want, NULL, &we3);
         if (pkt[8u] != want) {
             uint8_t fixed05[12];

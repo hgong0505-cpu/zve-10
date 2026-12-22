@@ -42,6 +42,10 @@ static volatile uint64_t         g_rl_r77_last_upd_ms = 0ULL, g_rl_r77_busy_sinc
 static volatile uint32_t         g_rl_r77_panel_sleeping = 0u, g_rl_r77_panel_dimmed = 0u;
 static volatile uint32_t         g_rl_r77_port_heal_cnt  = 0u, g_rl_r77_cond_heal_cnt = 0u, g_rl_r77_g4_drop_cnt = 0u;
 
+static void rl_r77_clear_panel_sleeping(void) {
+    __atomic_store_n(&g_rl_r77_panel_sleeping, 0u, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_rl_r77_panel_dimmed, 0u, __ATOMIC_RELEASE);
+}
 static void rl_r77_ensure_osal_syms(void) {
     if (!g_rl_r77_osal_free_msg) g_rl_r77_osal_free_msg = (rl_r77_osal_free_msg_fn_t)dlsym(RTLD_DEFAULT, "osal_free_msg");
     if (!g_rl_r77_osal_unreg_cb) g_rl_r77_osal_unreg_cb = (rl_r77_osal_unreg_cb_fn_t)dlsym(RTLD_DEFAULT, "osal_unreg_msg_queue_cb");
@@ -131,8 +135,9 @@ static int rl_r77_heal_vdf_port(const char *why) {
     uint32_t st_mid = *(const volatile uint32_t *)((uintptr_t)port + 0x58u);
     if (st_mid != 0u && memcmp((const void *)(ob5 + 0x00125a30u), sig_cas, 8u) == 0)
         ((void (*)(void *, uint32_t, uint32_t))((ob5 + 0x00125a30u) | 1u))(port, st_mid, 0u);
-    if (!only_s1) {
+    if (__atomic_load_n(&g_rl_r77_panel_sleeping, __ATOMIC_ACQUIRE) == 0u)
         __atomic_store_n(&g_rl_vdf_force_once, 1u, __ATOMIC_RELEASE);
+    if (!only_s1) {
         __atomic_store_n(&g_rl_ge_need_present, 3u, __ATOMIC_RELEASE);
         __atomic_store_n(&g_rl_vdf_pcm_burst, 2u, __ATOMIC_RELEASE);
     }

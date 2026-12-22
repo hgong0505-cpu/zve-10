@@ -143,8 +143,14 @@ static int rl_r60_hook_osal_snd_msg(uint32_t qid, void *msg)
         rl_r61_set_virt_async((qid >> 16) ? (qid >> 16) : 1u);
         return 0;
     }
+    uint32_t u0 = 0u, u1 = 0u, u2 = 0u, u3 = 0u;
+    if (qid == 0x00920021u && rl_r60_buf_ok(msg)) { const uint32_t *u = (const uint32_t *)msg; u0 = u[0]; u1 = u[1]; u2 = u[2]; u3 = u[3]; }
     rl_r61_set_virt_async(0u);
-    return g_rl_r60_orig_snd ? g_rl_r60_orig_snd(qid, msg) : -1;
+    int rc = g_rl_r60_orig_snd ? g_rl_r60_orig_snd(qid, msg) : -1;
+    static volatile uint32_t s_upm21_cnt = 0u;
+    if (qid == 0x00920021u && (u0 == 0x0092016eu || u0 == 0x00920141u || rc != 0 || __sync_add_and_fetch(&s_upm21_cnt, 1u) <= 24u))
+        logf_("RL_UPM_00920021_TX: cmd=0x%08x a1=0x%x a2=0x%x a3=0x%x -> rc=%d", u0, u1, u2, u3, rc);
+    return rc;
 }
 
 static int rl_r60_hook_osal_snd_sync_msg(uint32_t qid, void *msg)

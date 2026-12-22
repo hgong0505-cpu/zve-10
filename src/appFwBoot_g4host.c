@@ -2474,6 +2474,7 @@ static int g5_hook_appfw_seqlog(int level, const char *msg, size_t len)
 
 /* 拦截 appFw.so model_future::get<T>/get<void> (0x25c9314..0x25c97a0, 严禁触碰 0x25c9252/0x25c98ee model_mutex.cpp!) 与 commit (0x277b808..0x277b8e0) 无限等待 */
 static uintptr_t g_appfw_base = 0;
+static volatile uint32_t g_real_drawfb_done_cnt;
 typedef void (*cond_wait_fn_t)(void *cv, void *lk);
 static cond_wait_fn_t g_orig_cond_wait = NULL;
 static volatile uint32_t g_model_wait_hit = 0;
@@ -2493,7 +2494,8 @@ static void astra_cond_wait_hook(void *cv, void *lk) {
                 uint32_t hit = __sync_add_and_fetch(&g_model_wait_hit, 1);
                 struct timespec ts;
                 if (clock_gettime(CLOCK_REALTIME, &ts) == 0) {
-                    ts.tv_sec += 1; /* 1000ms 窗口：兼容冷启动 ~600ms 合法异步初始化，异常挂起 1s 即解封 (<utimer 3s) */
+                    /* H17v4: 取消 120ms 短超时（STR 唤醒期 model_future::get 实测需 ~140ms，120ms 误触发致 SequenceManager 永久卡死），统一使用 2000ms (<utimer 3s) */
+                    ts.tv_sec += 2;
                 } else {
                     ts.tv_sec = time(NULL) + 2;
                     ts.tv_nsec = 0;
@@ -3082,6 +3084,44 @@ static inline void rl_r77_on_stdosd_upd(void *stdosd);
 static int  rl_r77_filter_grm_chk(int orig_rc);
 #include "astra_ramlive_r44_pb_sht.h"
 #include "astra_ramlive_r78_shutter.h"
+static inline void rl_r78_scale_f0_inplace(uint8_t *buf, size_t nbytes, uint32_t *out_vol)
+{
+    static const uint16_t k_vol_q10[16] = {
+        0u, 24u, 44u, 72u, 108u, 156u, 216u, 292u,
+        384u, 492u, 616u, 752u, 888u, 1024u, 1180u, 1360u
+    };
+    uint32_t vol = rl_r78_get_menu_volume();
+    if (out_vol) *out_vol = vol;
+    if (!buf || nbytes < 32u) return;
+    uint32_t g_q10 = k_vol_q10[vol & 15u];
+    if (g_q10 == 0u) { memset(buf, 0, nbytes); return; }
+    if (g_q10 == 1024u) return;
+    size_t blks = nbytes >> 5;
+    for (size_t b = 0u; b < blks; ++b) {
+        uint8_t *p = buf + (b << 5);
+        uint8_t sh = p[0];
+        if (sh > 7u) { memset(p, 0, 32u); continue; }
+        int32_t smp[31], max_a = 0;
+        for (unsigned k = 0u; k < 31u; ++k) {
+            int32_t s = ((int32_t)(int8_t)p[1u + k]) << sh;
+            s = (s * (int32_t)g_q10 + 512) >> 10;
+            if (s > 16128) s = 16128;
+            else if (s < -16256) s = -16256;
+            smp[k] = s;
+            int32_t a = (s < 0) ? -s : s;
+            if (a > max_a) max_a = a;
+        }
+        if (max_a == 0) { memset(p, 0, 32u); continue; }
+        uint8_t nsh = 0u;
+        while (nsh < 7u && ((max_a + ((1 << nsh) >> 1)) >> nsh) > 127) ++nsh;
+        p[0] = nsh;
+        int32_t half = nsh ? (1 << (nsh - 1u)) : 0;
+        for (unsigned k = 0u; k < 31u; ++k) {
+            int32_t v = smp[k], q = (v >= 0) ? ((v + half) >> nsh) : -(((-v) + half) >> nsh);
+            p[1u + k] = (uint8_t)(int8_t)(q < -128 ? -128 : (q > 127 ? 127 : q));
+        }
+    }
+}
 #include "astra_ramlive_r22_vdf.h"
 #include "astra_ramlive_r24_mp5.h"
 #include "astra_ramlive_r25_avbbc.h"
@@ -4018,6 +4058,14 @@ static void ramlive_flush_crash_snapshot(void)
 }
 #endif
 
+static __attribute__((noreturn)) void crash_park_thread_forever(void)
+{
+    sigset_t m;
+    sigfillset(&m);
+    (void)pthread_sigmask(SIG_BLOCK, &m, NULL);
+    for (;;) pause();
+}
+
 static void crash_handler(int sig, siginfo_t *si, void *uc_)
 {
     ucontext_t *uc = (ucontext_t *)uc_;
@@ -4043,9 +4091,9 @@ static void crash_handler(int sig, siginfo_t *si, void *uc_)
             uc ? (uintptr_t)uc->uc_mcontext.arm_sp : 0u);
 #endif
         if (__atomic_load_n(&g_crash_active_tid, __ATOMIC_ACQUIRE) == me_tid) {
-            /* 同线程在转储日志期间发生二次异常：熔断已落盘，立即退出故障线程保宿主存活 */
+            /* 同线程在转储日志期间发生二次异常：熔断已落盘，永久挂起故障线程避免 noexcept 栈展开 std::terminate 死循环 */
             __atomic_store_n(&g_crash_active_tid, 0, __ATOMIC_RELEASE);
-            pthread_exit(NULL);
+            crash_park_thread_forever();
         }
         is_main = crash_is_critical_ui_thread(me, me_tid, comm, sizeof(comm));
         if (is_main) {
@@ -4131,7 +4179,7 @@ static void crash_handler(int sig, siginfo_t *si, void *uc_)
     ramlive_flush_crash_snapshot();
 #endif
     __atomic_store_n(&g_crash_active_tid, 0, __ATOMIC_RELEASE);
-    pthread_exit(NULL);
+    crash_park_thread_forever();
 }
 
 static void dump_all_threads_status(void)
@@ -4913,6 +4961,7 @@ static void g4_handoff_real_device(void)
 
 #ifdef ZVE10_RAMLIVE
 static volatile uint32_t g_rl_ge_need_present  = 0u;
+static volatile uint32_t g_rl_r40_pend_forced  = 0u;
 static volatile uint32_t g_rl_vdf_force_once   = 0u;
 static volatile uint32_t g_rl_vdf_pcm_burst    = 0u;
 static volatile uint32_t g_rl_r38_panel_open   = 0u;
@@ -4926,12 +4975,17 @@ static volatile uint32_t g_rl_h13_drain_active   = 0u;
 static volatile uint32_t g_rl_h13_drain_skips    = 0u;
 static volatile uint32_t g_rl_h13_drain_done     = 0u;
 static volatile uint32_t g_rl_h13_drain_msgs     = 0u;
+static volatile uint32_t g_rl_osd_blit_cnt       = 0u;
 static void *volatile    g_rl_r38_active_lyr   = NULL;
 static void rl_r38_ui_frame_tick(void *ge, uint32_t done_cnt);
 static int  rl_r38_ui_key_filter(uint32_t code, int st, uint32_t prev);
+static int  rl_r37_is_native_menu_scr(void);
 static volatile uint32_t g_rl_r77_panel_sleeping;
 static int  rl_r79_on_infra_ev(void *ev_ptr);
 static void rl_r79_on_diag_ev(const void *ev_ptr);
+static void rl_h17_bind_ob5_str(uintptr_t ob5_base);
+static void rl_h17_bind_appfw_wake_input(uintptr_t app_base);
+static void rl_h17_ensure_appfw_594_cb(void);
 
 typedef struct {
     uint32_t  mask;
@@ -4963,7 +5017,6 @@ static inline int rl_h13_4049_try_coalesce(uintptr_t qid, const uint8_t *pkt, ui
     uint32_t mask = (uint32_t)pkt[8] | ((uint32_t)pkt[9] << 8) |
                     ((uint32_t)pkt[10] << 16) | ((uint32_t)pkt[11] << 24);
     uint8_t  val   = pkt[12];
-    uint64_t now   = g5_msec_now();
     uint32_t burst = __atomic_load_n(&g_rl_vdf_pcm_burst, __ATOMIC_ACQUIRE);
     uint32_t s2    = __atomic_load_n(&g_rl_r40_s2_held, __ATOMIC_ACQUIRE);
     int hit = 0;
@@ -4971,15 +5024,14 @@ static inline int rl_h13_4049_try_coalesce(uintptr_t qid, const uint8_t *pkt, ui
     uint8_t cached_resp[16];
     uint8_t cached_len = 0u;
 
+    /* H18v6/H19v2: 彻底移除 pingpong 且绝不抑制含 0x8000 快门锁位的 val==0 解锁包（根治偶发漏拍）；
+     * 保留其余掩码 0->0 与全部掩码 1->1 同值去重，消除取景/菜单 0x4049 UIPC 冗余风暴。 */
+    if (val == 0u && (mask & 0x8000u) != 0u) return 0;
+
     pthread_mutex_lock(&g_rl_h13_4049_mtx);
     for (unsigned i = 0u; i < 8u; ++i) {
         if (g_rl_h13_4049_slots[i].valid && g_rl_h13_4049_slots[i].mask == mask) {
-            int same_val = (g_rl_h13_4049_slots[i].val == val && burst == 0u && s2 == 0u);
-            int pingpong = ((mask == 0x00008000u || mask == 0x00200000u) &&
-                            scr == 0u && burst == 0u && s2 == 0u &&
-                            now >= g_rl_h13_4049_slots[i].last_ms &&
-                            (now - g_rl_h13_4049_slots[i].last_ms) < 250ULL);
-            if (same_val || pingpong) {
+            if (g_rl_h13_4049_slots[i].val == val && burst == 0u && s2 == 0u) {
                 hit = 1;
                 hit_rc = g_rl_h13_4049_slots[i].last_rc;
                 cached_len = g_rl_h13_4049_slots[i].resp_len;
@@ -5043,6 +5095,12 @@ static inline void rl_h13_4049_commit(uintptr_t qid, const uint8_t *pkt, uint32_
 }
 #endif
 
+#ifdef ZVE10_RAMLIVE
+static volatile uint32_t g_rl_h17_gpu_suspended;
+static volatile uint32_t g_rl_h17_in_drawfb;
+static volatile uint32_t g_rl_vdf_last_scr;
+#endif
+
 static void real_ob5_draw_framebuffer(void *ge)
 {
     static volatile uint32_t s_enter = 0;
@@ -5055,15 +5113,27 @@ static void real_ob5_draw_framebuffer(void *ge)
         return;
     }
 #ifdef ZVE10_RAMLIVE
+    if (__atomic_load_n(&g_rl_h17_gpu_suspended, __ATOMIC_ACQUIRE) != 0u) return;
     uint32_t pre_panel = (__atomic_load_n(&g_rl_r38_panel_open, __ATOMIC_ACQUIRE) != 0u ||
                           __atomic_load_n(&g_rl_r38_closing_draw, __ATOMIC_ACQUIRE) != 0u) ? 1u : 0u;
+    uint32_t pre_blit  = __atomic_load_n(&g_rl_osd_blit_cnt, __ATOMIC_RELAXED);
+    uint32_t was_pend_forced = __atomic_exchange_n(&g_rl_r40_pend_forced, 0u, __ATOMIC_ACQ_REL);
     rl_r38_ui_frame_tick(ge, __atomic_load_n(&g_real_drawfb_done_cnt, __ATOMIC_RELAXED));
+    if (__atomic_load_n(&g_rl_h17_gpu_suspended, __ATOMIC_ACQUIRE) != 0u) return;
+    __atomic_store_n(&g_rl_h17_in_drawfb, 1u, __ATOMIC_RELEASE);
     uint64_t t_dfb0 = g5_msec_now();
 #endif
     g_real_orig_ob5_drawfb(ge);
 #ifdef ZVE10_RAMLIVE
+    __atomic_store_n(&g_rl_h17_in_drawfb, 0u, __ATOMIC_RELEASE);
     uint64_t t_dfb1 = g5_msec_now();
     uint32_t dt_dfb = (t_dfb1 >= t_dfb0) ? (uint32_t)(t_dfb1 - t_dfb0) : 0u;
+    if (dt_dfb >= 500u) {
+        static volatile uint32_t s_slow_dfb = 0u;
+        uint32_t sn = __sync_add_and_fetch(&s_slow_dfb, 1u);
+        if (sn <= 16u) logf_("RL_H17_DRAWFB_SLOW #%u: dt=%ums scr=0x%x", sn, dt_dfb,
+                             __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED));
+    }
     __atomic_store_n(&g_rl_last_drawfb_dt_ms, dt_dfb, __ATOMIC_RELEASE);
     __atomic_store_n(&g_rl_last_drawfb_end_ms, t_dfb1, __ATOMIC_RELEASE);
     __atomic_store_n(&g_rl_h13_drain_active, 0u, __ATOMIC_RELEASE);
@@ -5072,7 +5142,14 @@ static void real_ob5_draw_framebuffer(void *ge)
     if (pre_panel != 0u ||
         __atomic_load_n(&g_rl_r38_panel_open, __ATOMIC_ACQUIRE) != 0u ||
         __atomic_load_n(&g_rl_r38_closing_draw, __ATOMIC_ACQUIRE) != 0u) {
-        __atomic_store_n(&g_rl_ge_need_present, 2u, __ATOMIC_RELEASE);
+        if (!was_pend_forced) {
+            __atomic_store_n(&g_rl_ge_need_present, 1u, __ATOMIC_RELEASE);
+            __atomic_store_n(&g_rl_vdf_force_once, 1u, __ATOMIC_RELEASE);
+        }
+    } else if (!was_pend_forced &&
+               __atomic_load_n(&g_rl_osd_blit_cnt, __ATOMIC_RELAXED) != pre_blit &&
+               rl_r37_is_native_menu_scr()) {
+        __atomic_store_n(&g_rl_ge_need_present, 1u, __ATOMIC_RELEASE);
         __atomic_store_n(&g_rl_vdf_force_once, 1u, __ATOMIC_RELEASE);
     }
     rl_r20_perf_on_drawfb(dt_dfb);
@@ -5101,6 +5178,9 @@ static uintptr_t real_ob5_rm_present(uintptr_t a, uintptr_t b, uintptr_t c, uint
         }
         desc[5] = (desc[5] & ~0x3u);
     }
+#ifdef ZVE10_RAMLIVE
+    if (b == 0x8u) __atomic_add_fetch(&g_rl_osd_blit_cnt, 1u, __ATOMIC_RELAXED);
+#endif
     uint32_t seq = __sync_add_and_fetch(&g_real_present_cnt, 1u);
     uintptr_t rc = g_real_orig_ob5_present(a, b, c, d);
     if (seq <= 3u || (seq % 10000u) == 0u) {
@@ -5256,6 +5336,7 @@ static void real_appfw_post_mouse_release(void *ws, uint8_t id, uint8_t btn, con
 /* 五代 libOb5:InfraInput <-> appFw.so 按键回调探针与电源拨片桥接 */
 typedef void *(*g5_infra_get_inst_fn_t)(void);
 typedef int   (*g5_infra_set_cb_fn_t)(void *self, int *out_id, void (*cb)(int, void *));
+typedef int   (*g5_infra_rm_cb_fn_t)(void *self, int cb_id);
 typedef int   (*g5_infra_set_keylist_fn_t)(void *self, int cb_id, const void *list, int count);
 typedef int   (*g5_infra_set_keylist_all_fn_t)(void *self, int cb_id);
 typedef void  (*g5_in_user_cb_t)(int ch, void *ev);
@@ -5263,16 +5344,20 @@ typedef void  (*g5_in_user_cb_t)(int ch, void *ev);
 static int g5_send_internal_event(uint32_t event_id);
 
 static g5_infra_set_cb_fn_t          g_orig_g5_in_set_cb = NULL;
+static g5_infra_rm_cb_fn_t           g_orig_g5_in_rm_cb = NULL;
 static g5_infra_set_keylist_fn_t     g_orig_g5_in_set_keylist = NULL;
 static g5_infra_set_keylist_all_fn_t g_g5_in_set_keylist_all = NULL;
 static void * volatile               g_real_g5_in_obj = NULL;
 static int                           g_real_g5_diag_cb_id = -1;
 static volatile uint32_t             g_g5_in_raw_cnt = 0;
 
-#define G5_APPFW_IN_MAX_SLOTS 8
+#define G5_APPFW_IN_MAX_SLOTS 16
 static g5_in_user_cb_t               g_g5_appfw_in_orig_cbs[G5_APPFW_IN_MAX_SLOTS];
-static int                           g_g5_appfw_in_cb_ids[G5_APPFW_IN_MAX_SLOTS];
+static int                           g_g5_appfw_in_cb_ids[G5_APPFW_IN_MAX_SLOTS] = {
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+};
 static volatile uint32_t             g_g5_appfw_in_slot_cnt = 0;
+static volatile uint32_t             g_g5_appfw_in_rm_cnt = 0;
 static volatile uint32_t             g_g5_appfw_in_ev_cnt = 0;
 static volatile int                  g_g5_appfw_has_kuru_left = 0;
 
@@ -5355,11 +5440,21 @@ G5_DEFINE_APPFW_IN_WRAP(4)
 G5_DEFINE_APPFW_IN_WRAP(5)
 G5_DEFINE_APPFW_IN_WRAP(6)
 G5_DEFINE_APPFW_IN_WRAP(7)
+G5_DEFINE_APPFW_IN_WRAP(8)
+G5_DEFINE_APPFW_IN_WRAP(9)
+G5_DEFINE_APPFW_IN_WRAP(10)
+G5_DEFINE_APPFW_IN_WRAP(11)
+G5_DEFINE_APPFW_IN_WRAP(12)
+G5_DEFINE_APPFW_IN_WRAP(13)
+G5_DEFINE_APPFW_IN_WRAP(14)
+G5_DEFINE_APPFW_IN_WRAP(15)
 #undef G5_DEFINE_APPFW_IN_WRAP
 
 static const g5_in_user_cb_t g_g5_appfw_in_wrappers[G5_APPFW_IN_MAX_SLOTS] = {
     g5_appfw_in_wrap_0, g5_appfw_in_wrap_1, g5_appfw_in_wrap_2, g5_appfw_in_wrap_3,
     g5_appfw_in_wrap_4, g5_appfw_in_wrap_5, g5_appfw_in_wrap_6, g5_appfw_in_wrap_7,
+    g5_appfw_in_wrap_8, g5_appfw_in_wrap_9, g5_appfw_in_wrap_10, g5_appfw_in_wrap_11,
+    g5_appfw_in_wrap_12, g5_appfw_in_wrap_13, g5_appfw_in_wrap_14, g5_appfw_in_wrap_15,
 };
 
 static int g5_hook_appfw_in_set_cb(void *self, int *out_id, g5_in_user_cb_t cb)
@@ -5369,16 +5464,29 @@ static int g5_hook_appfw_in_set_cb(void *self, int *out_id, g5_in_user_cb_t cb)
         if (out_id) *out_id = -1;
         return 0;
     }
-    unsigned slot = __sync_fetch_and_add(&g_g5_appfw_in_slot_cnt, 1u);
+    unsigned slot = G5_APPFW_IN_MAX_SLOTS;
     g5_in_user_cb_t reg_cb = cb;
-    if (slot < G5_APPFW_IN_MAX_SLOTS && cb) {
-        g_g5_appfw_in_orig_cbs[slot] = cb;
-        reg_cb = g_g5_appfw_in_wrappers[slot];
+    if (cb) {
+        for (unsigned i = 0; i < G5_APPFW_IN_MAX_SLOTS; i++) {
+            if (__sync_bool_compare_and_swap(&g_g5_appfw_in_orig_cbs[i], NULL, cb)) {
+                slot = i;
+                reg_cb = g_g5_appfw_in_wrappers[i];
+                break;
+            }
+        }
+    }
+    if (slot == G5_APPFW_IN_MAX_SLOTS) {
+        slot = __sync_fetch_and_add(&g_g5_appfw_in_slot_cnt, 1u) + G5_APPFW_IN_MAX_SLOTS;
     }
     int rc = g_orig_g5_in_set_cb(self, out_id, reg_cb);
     int cb_id = out_id ? *out_id : -1;
     if (slot < G5_APPFW_IN_MAX_SLOTS) {
-        g_g5_appfw_in_cb_ids[slot] = cb_id;
+        if (cb_id >= 0) {
+            g_g5_appfw_in_cb_ids[slot] = cb_id;
+        } else {
+            g_g5_appfw_in_cb_ids[slot] = -1;
+            __atomic_store_n(&g_g5_appfw_in_orig_cbs[slot], NULL, __ATOMIC_RELEASE);
+        }
     }
     Dl_info dli = {0};
     dladdr((void *)cb, &dli);
@@ -5390,11 +5498,33 @@ static int g5_hook_appfw_in_set_cb(void *self, int *out_id, g5_in_user_cb_t cb)
     return rc;
 }
 
+static int g5_hook_appfw_in_rm_cb(void *self, int cb_id)
+{
+    int rc = g_orig_g5_in_rm_cb ? g_orig_g5_in_rm_cb(self, cb_id) : 0;
+    int freed_slot = -1;
+    if (cb_id >= 0) {
+        for (unsigned i = 0; i < G5_APPFW_IN_MAX_SLOTS; i++) {
+            if (g_g5_appfw_in_cb_ids[i] == cb_id) {
+                g_g5_appfw_in_cb_ids[i] = -1;
+                __atomic_store_n(&g_g5_appfw_in_orig_cbs[i], NULL, __ATOMIC_RELEASE);
+                freed_slot = (int)i;
+            }
+        }
+    }
+    uint32_t seq = __sync_add_and_fetch(&g_g5_appfw_in_rm_cnt, 1u);
+    if (seq <= 32u) {
+        logf_("G5_IN_RMCALLBACK[#%u]: self=%p cb_id=%d rc=%d freed_slot=%d", seq, self, cb_id, rc, freed_slot);
+    }
+    return rc;
+}
+
 static int g5_hook_appfw_in_set_keylist(void *self, int cb_id, const void *list, int count)
 {
+    static volatile uint32_t s_kl_dump_cnt = 0u;
+    uint32_t dump_seq = __sync_add_and_fetch(&s_kl_dump_cnt, 1u);
     logf_("G5_IN_SETKEYLIST: self=%p cb_id=%d list=%p count=%d", self, cb_id, list, count);
     if (list && count > 0) {
-        int lim = (count > 256) ? 256 : count;
+        int lim = (dump_seq <= 4u) ? ((count > 256) ? 256 : count) : 0;
         char buf[256];
         int pos = 0;
         for (int i = 0; i < count; i++) {
@@ -5474,11 +5604,13 @@ static void g5_init_real_g5_input_probe(uintptr_t ob5_base)
 {
     static const unsigned char exp_get[8]  = {0xb0u, 0xb5u, 0x84u, 0xb0u, 0x24u, 0x49u, 0x04u, 0xafu};
     static const unsigned char exp_scb[8]  = {0x2du, 0xe9u, 0xf0u, 0x41u, 0x04u, 0x46u, 0x84u, 0xb0u};
+    static const unsigned char exp_rcb[8]  = {0x2du, 0xe9u, 0xf0u, 0x47u, 0x88u, 0xb0u, 0x3au, 0x4bu};
     static const unsigned char exp_sall[8] = {0xb0u, 0xb5u, 0x0cu, 0x46u, 0x00u, 0xafu, 0x05u, 0x46u};
     static const unsigned char exp_skl[8]  = {0x2du, 0xe9u, 0xf0u, 0x4fu, 0xa3u, 0xb0u, 0x04u, 0xafu};
 
     uintptr_t get_va  = ob5_base + 0x00208004u;
     uintptr_t scb_va  = ob5_base + 0x002085b4u;
+    uintptr_t rcb_va  = ob5_base + 0x00207624u;
     uintptr_t sall_va = ob5_base + 0x002089e8u;
     uintptr_t skl_va  = ob5_base + 0x002092d0u;
 
@@ -5486,6 +5618,11 @@ static void g5_init_real_g5_input_probe(uintptr_t ob5_base)
         g_orig_g5_in_set_cb = (g5_infra_set_cb_fn_t)(scb_va | 1u);
     } else {
         logf_("REAL_INPUT_WARN: libOb5 InfraInput::SetCallback (+0x2085b4) 前言不匹配");
+    }
+    if (memcmp((const void *)rcb_va, exp_rcb, sizeof(exp_rcb)) == 0) {
+        g_orig_g5_in_rm_cb = (g5_infra_rm_cb_fn_t)(rcb_va | 1u);
+    } else {
+        logf_("REAL_INPUT_WARN: libOb5 InfraInput::RmCallback (+0x207624) 前言不匹配");
     }
     if (memcmp((const void *)skl_va, exp_skl, sizeof(exp_skl)) == 0) {
         g_orig_g5_in_set_keylist = (g5_infra_set_keylist_fn_t)(skl_va | 1u);
@@ -5546,6 +5683,9 @@ static void g5_start_real_input_services(uintptr_t ob5_base)
               steps[i].name, rc, (unsigned long long)(g5_msec_now() - t0));
     }
 
+#ifdef ZVE10_RAMLIVE
+    rl_h17_bind_ob5_str(ob5_base);
+#endif
     /* 主动激活五代 libOb5:InfraTp 硬件工作模式 (0x01010227) 与事件开关，并挂载零侵入 vtable[4] 收包探针 */
     {
         static const unsigned char exp_get[8]  = {0xb0u, 0xb5u, 0x84u, 0xb0u, 0x21u, 0x49u, 0x04u, 0xafu};
@@ -5727,6 +5867,8 @@ static void g5_start_real_input_services(uintptr_t ob5_base)
 #include "astra_ramlive_r76_hw_menu.h"
 #include "astra_ramlive_r77_pwrsave.h"
 #include "astra_ramlive_r79_wake_orient.h"
+#include "astra_ramlive_r80_avcam_patch.h"
+#include "astra_ramlive_r83_assist.h"
 #include "astra_ramlive_r64_mymenu.h"
 #include "astra_ramlive_r65_sm_remote.h"
 #include "astra_ramlive_r62_net_menu.h"
@@ -5745,7 +5887,8 @@ static void rl_r38_ui_frame_tick(void *ge, uint32_t done_cnt)
     rl_r72_lut_tick(done_cnt);
     rl_r44_snd_frame_poll(done_cnt, scr);
     rl_r79_poll_tick(done_cnt, scr);
-    rl_r70_ui_tick(done_cnt);
+    rl_r83_ui_tick(done_cnt);
+    rl_r70_ui_tick(done_cnt, scr);
 }
 
 static int rl_r38_ui_key_filter(uint32_t code, int st, uint32_t prev)
@@ -6003,6 +6146,7 @@ static void *astra_thread(void *unused)
         if (g_pRel)   hook_got_slot(app_base, 0x0377af4cu, (void *)real_appfw_post_mouse_release, "appFw.so GOT[postMouseRelease]");
 #ifndef ZVE10_USB_SANDBOX
         if (g_orig_g5_in_set_cb)      hook_got_slot(app_base, 0x0377ac34u, (void *)g5_hook_appfw_in_set_cb, "appFw.so GOT[InfraInput::SetCallback]");
+        if (g_orig_g5_in_rm_cb)       hook_got_slot(app_base, 0x0377ae14u, (void *)g5_hook_appfw_in_rm_cb,  "appFw.so GOT[InfraInput::RmCallback]");
         if (g_orig_g5_in_set_keylist) hook_got_slot(app_base, 0x0377b640u, (void *)g5_hook_appfw_in_set_keylist, "appFw.so GOT[InfraInput::SetEventKeyList]");
 #endif
 #endif
@@ -6077,6 +6221,7 @@ static void *astra_thread(void *unused)
         rl_r72_install_mp5_hires_hook(v30_mp5_base);
         rl_r44_install_pb_sht(app_base);
         rl_r40_snd_install(app_base);
+        rl_h17_bind_appfw_wake_input(app_base);
         /* 判据（这段代码证明什么）：挂载 R60..R64 纯内存态完整 Wi-Fi 菜单、双频切换与我的菜单原生拓展融合层 */
         rl_r60_install_wifi5g(app_base);
         rl_r60_install_ble_app(app_base, v30_mp5_base);
@@ -6090,6 +6235,7 @@ static void *astra_thread(void *unused)
         rl_r77_install_pwrsave(app_base, v30_ob5_base);
         rl_r78_install_shutter(app_base);
         rl_r79_install_wake_orient(app_base, v30_ob5_base);
+        rl_r83_install(app_base);
         rl_r40_fsys_init_once();
         rl_r72_fsys_init_once();
         rl_r70_install_sdcore(app_base, v30_ob5_base, v30_mp5_base);
@@ -7408,8 +7554,18 @@ static int g5_hook_pcm_open_screen(void *pcm_obj, const uint32_t *cur_scr, const
     }
     int ret = 0;
     if (g_orig_pcm_open_screen) {
+        uint64_t pcm_t0 = g5_msec_now();
         ret = g_orig_pcm_open_screen(pcm_obj, cur_scr, next_scr, opt_scr, a4, b1, b2, a7, a8);
+        uint32_t pcm_dt = (uint32_t)(g5_msec_now() - pcm_t0);
+        if (pcm_dt >= 100u) {
+            logf_("PCM_OPEN_SLOW #%u: cur=0x%x next=0x%x dt=%ums rc=%d", seq, c, n, pcm_dt, ret);
+        }
     }
+#ifdef ZVE10_RAMLIVE
+    if (n != prev_n && tid != __atomic_load_n(&g_evt_loop_tid, __ATOMIC_ACQUIRE)) {
+        (void)g5_send_internal_event(ASTRA_WAKE_EVT_ID);
+    }
+#endif
     uint32_t top = ASTRA_SCR_INVALID;
     if (g5_get_active_screen_id(&top) == 0 && top > 0u && top < ASTRA_SCR_INVALID) {
         __atomic_store_n(&g_cached_top_scr, top, __ATOMIC_RELEASE);

@@ -25,6 +25,43 @@
 #include <sys/mman.h>
 
 static volatile uint32_t g_rl_r24_emu_cnt = 0u;
+static volatile uint32_t g_rl_r24_remap_cnt = 0u;
+typedef void *(*rl_r24_dmm_core_fn_t)(uint32_t type, uint32_t a1, uint32_t a2, uint32_t a3,
+                                      void *out_info, uint32_t flag, void *tracker);
+static rl_r24_dmm_core_fn_t g_rl_r24_dmm_alloc_core = NULL;
+
+static void *rl_r24_hook_dmm_alloc(uint32_t type, void *out_info, uint32_t flag, void *tracker)
+{
+    rl_r24_dmm_core_fn_t core = g_rl_r24_dmm_alloc_core;
+    if (!core) return NULL;
+    if (type < 0x063bu || type > 0x06ffu) {
+        return core(type, 0u, 1u, 1u, out_info, flag, tracker);
+    }
+    /* H19v2: 仅重映射 Gen5 独有顺序 DMM 类型 (0x063b..0x06ff，严禁劫持 ZV-E10 原生高位类型如 0x00080d61):
+     *   0x067b..0x0680 = stillplay RAW(.ARW)/JPEG/HEIF 内嵌预览/缩略图 DMA 缓冲；
+     *   映射为 ZV-E10 原生连续 DMA DMM 类型 (nflasha2: 0x1eb=2MB, 0x1ec=3MB, 0x1ea=1MB, 0x1e9=512KB) */
+    uint32_t cands[4];
+    if (type >= 0x067bu && type <= 0x0680u) {
+        cands[0] = 0x01ebu; cands[1] = 0x01ecu; cands[2] = 0x01eau; cands[3] = 0x01e9u;
+    } else {
+        cands[0] = 0x01eau; cands[1] = 0x01ebu; cands[2] = 0x01e9u; cands[3] = 0x01e8u;
+    }
+    void *res = NULL;
+    uint32_t used = cands[0];
+    for (unsigned i = 0u; i < 4u; ++i) {
+        used = cands[i];
+        res = core(used, 0u, 1u, 1u, out_info, flag, tracker);
+        if (res) break;
+    }
+    uint32_t seq = __sync_add_and_fetch(&g_rl_r24_remap_cnt, 1u);
+    if (seq <= 32u || !res) {
+        uint32_t phys = res ? *(const uint32_t *)((const uint8_t *)res + 0x10u) : 0u;
+        uint32_t sz   = res ? *(const uint32_t *)((const uint8_t *)res + 0x14u) : 0u;
+        logf_("RL_R24_MP5_DMM_REMAP #%u: type=0x%04x -> 0x%04x res=%p phys=0x%08x sz=0x%x",
+              seq, type, used, res, phys, sz);
+    }
+    return res;
+}
 
 static inline void rl_r24_register_munmap(void *tracker, void *va, size_t sz)
 {
@@ -131,6 +168,20 @@ static inline void rl_r24_install_mp5(uintptr_t mp5_base)
 
     logf_("RL_R24_MP5_INIT: mp5_base=0x%lx dcf_0660_site=0x%lx stub=%p ret=0x%lx (single-site 0x0660 emu ready)",
           (unsigned long)mp5_base, (unsigned long)site, (void *)pool, (unsigned long)ret_addr);
+
+    /* H19: 挂接 libmp5:dmm_alloc (+0x0023757a)，将 Gen5 独有 0x067b..0x0680 (>0x063a) 映射至四代连续 DMA 池 */
+    static const uint8_t exp_dmm_alloc[16] = {
+        0x80u, 0xb5u, 0x84u, 0xb0u, 0x04u, 0xafu, 0x8du, 0xe8u,
+        0x0eu, 0x00u, 0x01u, 0x22u, 0x00u, 0x21u, 0x13u, 0x46u
+    };
+    uintptr_t dmm_va = mp5_base + 0x0023757au;
+    if (memcmp((const void *)dmm_va, exp_dmm_alloc, sizeof(exp_dmm_alloc)) == 0) {
+        g_rl_r24_dmm_alloc_core = (rl_r24_dmm_core_fn_t)((mp5_base + 0x002371b8u) | 1u);
+        patch_thumb_jump((void *)dmm_va, (void *)rl_r24_hook_dmm_alloc, "libmp5:dmm_alloc_0x23757a");
+        logf_("RL_R24_MP5_DMM_HOOK: 已挂接 libmp5+0x0023757a -> core=+0x002371b8 (0x063b..0x06ff DMA 重映射就绪)");
+    } else {
+        logf_("RL_R24_MP5_DMM_HOOK WARN: libmp5+0x0023757a 16B 签名不匹配，跳过");
+    }
 }
 
 #endif /* ZVE10_RAMLIVE */

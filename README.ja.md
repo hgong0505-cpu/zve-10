@@ -42,7 +42,7 @@
 ## 主な機能
 
 > [!TIP]
-> **正式公開済み：Pico 不要・Zig 不要の純 USB 4 ステップ導入＆対称無損失復元（`astra_usb.py`）** —— RP2040 Pico インジェクタや `ziglang` コンパイラなしで（`prebuilt/armv7/` に独自バイトゼロの GPL-3.0 オープンソース事前ビルド ARMv7 バイナリ 8 種と 78 種 `.zplook` フィルムルック（`nolan2628/ZVE10-Plugin` 由来）を同梱）、`O_DIRECT` 工場出荷バックアップ、専用 Bundle 動的合成、6 段階耐断電固化（既定 `--c1-idx 63` ブラケット時セルフタイマーで `C1` 単押し起動、H11–H13 タッチ／再生最適化済み）、および 100% 純正復元が可能です。AI エージェント（Claude Code / Cursor / Codex 等）で安全に導入するためのプロンプトは **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** を参照してください（詳細は [簡体字 README](README.md)）。
+> **正式公開済み：Pico 不要・Zig 不要の純 USB 4 ステップ導入＆対称無損失復元（`astra_usb.py`）** —— RP2040 Pico インジェクタや `ziglang` コンパイラなしで（`prebuilt/armv7/` に独自バイトゼロの GPL-3.0 オープンソース事前ビルド ARMv7 バイナリ 8 種と 4 パック 100 種 `.zplook` フィルムルック（`nolan2628/ZVE10-Plugin` 由来）を同梱）、`O_DIRECT` 工場出荷バックアップ（H16 で `WBI1` / `WBI_DROPPED` 両対応）、専用 Bundle 動的合成、6 段階耐断電固化（既定 `--c1-idx 63` ブラケット時セルフタイマーで `C1` 単押し起動、**H14–H21** 真 STR 復帰・機械シャッター/EFCS・RAW `.ARW` 記録再生・スポット L 追従・3× パン / 2× ピンチズーム最適化および **R80–R83** 拡張済み）、および 100% 純正復元が可能です。**重要前提：書き込み前および日常起動時は必ず E マウントレンズを装着し、純正 Gen 4 の「静止画（写真）モード」で起動してから `C1` を押してください（Gen 4 の動画／S&Q モードからは `C1` を押さず、Gen 5 起動後に動画モードへ切り替えてください）**。AI エージェント（Claude Code / Cursor / Codex 等）で安全に導入するためのプロンプトは **[`AGENTS.md`](AGENTS.md)** / **[`CLAUDE.md`](CLAUDE.md)** を参照してください（詳細は [簡体字 README](README.md)）。
 
 - **世代間ランタイムシム（`src/appFwBoot_g4host.c`）**：
   - `appFw.so` の 2,730 個の `.init_array` コンストラクタ（単一フレーム最大 3.28 MB）によるデフォルトスタック溢れと 32-bit VMA 枯渇を防ぐため、**専用の 16 MB スレッドスタック**でロードを実行。
@@ -181,7 +181,7 @@ uv run python tools/flash/flash_robust.py `
 本プロジェクトは以下のオープンソース研究・エンジニアリング成果の上に成り立っています。各アップストリームの作者およびコミュニティに感謝いたします：
 
 - [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public)（GPL-3.0）—— アップストリームの基盤アーキテクチャと初期の世代間移植エンジニアリング（`camtool` のアップストリームを含む；[CITATION.cff](CITATION.cff) 参照）。
-- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）—— 3 グループ 78 種の `ZPLOOK01` フィルムルックパック（`01_default_56.zplook` を含む）、LIRO ハードウェア 3D LUT／カラーマトリックスフックおよび SHM プロトコル（`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h`）、33 サイト動画オーバーサンプリングテーブル（`r72_hires_tbl.h` / `r38_og.h`）、背面液晶リアルタイムキャリブレーション改善（`r40_cal.h`）のアップストリーム実装元。
+- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）—— 4 グループ 100 種の `ZPLOOK01` フィルムルックパック（`01_default_67.zplook` / `04_vlog_alchemy_11.zplook` を含む）、LIRO ハードウェア 3D LUT／カラーマトリックスフックおよび SHM プロトコル（`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h` / `r72_lut_dec.h`）、33 サイト動画オーバーサンプリングテーブル（`r72_hires_tbl.h` / `r38_og.h`）、背面液晶リアルタイムキャリブレーション改善（`r40_cal.h`）、および AWB・RAW ビット深度・モニター復元／フォルスカラー・録画自動ロック（`r80_avcam_patch.h` / `r82_monitor.h` / `r83_assist.h`）のアップストリーム実装元。
 - [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)（MIT）—— ソニーミラーレス Fastboot プロトコル、`stage1.bin` / `stage2-flash.bin` 1 MiB Sparse 書き込み、Darwin `0x16` ハードウェアキープアライブ。
 - [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods)（GPL-3.0）—— ISO AUTO 最小シャッタースピード（`r74_minss`）移植元。
 - [chocotan/zve10-qemu](https://github.com/chocotan/zve10-qemu) —— QEMU `-M zve10` マシンモデルと ZV-E10 エミュレーション環境。

@@ -80,7 +80,7 @@ def cmd_self_test() -> int:
         fails.append("UVD05_ASSETS")
         print(f"  [FAIL] UVD05: 兜底资产缺失 luts={miss_luts} snds={miss_snds}")
     else:
-        print("  [OK] UVD05: 3 组 .zplook 滤镜包 + 2 组默认快门音 WAV 就绪")
+        print("  [OK] UVD05: 4 组 100 款 .zplook 滤镜包 + 2 组默认快门音 WAV 就绪")
     if fails:
         print(f"FAIL | {', '.join(fails)}")
         return 1

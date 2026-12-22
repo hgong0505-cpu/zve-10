@@ -119,7 +119,7 @@ static void rl_r35_hook_post_mouse_move(void *ws, uint8_t id, int16_t x, int16_t
     int16_t adj_x = x, adj_y = y;
 
     if (id < 16u && g_rl_r54_slot_sw[id]) return;
-    if (id < 16u && !g_rl_r35_slot_down[id]) { g_rl_r17_last_mx = x; g_rl_r17_last_my = y; }
+    if (id < 16u) { g_rl_r75_slot_mx[id] = x; g_rl_r75_slot_my[id] = y; if (!g_rl_r35_slot_down[id]) { g_rl_r17_last_mx = x; g_rl_r17_last_my = y; } }
     rl_r75_prep_ws_touch(ws, id, scr, (id < 16u) ? (int)g_rl_r35_slot_down[id] : 1);
     if (id < 16u && !g_rl_r35_slot_down[id]) {
         if (is_menu && x >= 0 && x <= x_lim && y >= 46 && y <= 424) {
@@ -140,7 +140,8 @@ static void rl_r35_hook_post_mouse_move(void *ws, uint8_t id, int16_t x, int16_t
         }
         if (!g_rl_r35_tap_drag[id]) {
             int dx = (int)adj_x - (int)g_rl_r35_tap_px[id], dy = (int)adj_y - (int)g_rl_r35_tap_py[id];
-            if (rl_r75_should_suppress_move(id, dx * dx + dy * dy, is_menu)) return;
+            int mt = (id >= 1u) || (g_rl_r35_slot_down[0] && g_rl_r35_slot_down[1]);
+            if (!mt && rl_r75_should_suppress_move(id, dx * dx + dy * dy, is_menu)) return;
             g_rl_r35_tap_drag[id] = 1u;
         }
     }
@@ -150,7 +151,7 @@ static void rl_r35_hook_post_mouse_move(void *ws, uint8_t id, int16_t x, int16_t
 
 static void rl_r35_hook_post_mouse_press(void *ws, uint8_t id, uint8_t btn, const uint64_t *tm)
 {
-    int16_t mx = (int16_t)g_rl_r17_last_mx, my = (int16_t)g_rl_r17_last_my;
+    int16_t mx = (id < 16u) ? g_rl_r75_slot_mx[id] : (int16_t)g_rl_r17_last_mx, my = (id < 16u) ? g_rl_r75_slot_my[id] : (int16_t)g_rl_r17_last_my;
     uint64_t now = g5_msec_now();
     uint32_t scr = __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED);
     rl_r75_prep_ws_touch(ws, id, scr, 1);

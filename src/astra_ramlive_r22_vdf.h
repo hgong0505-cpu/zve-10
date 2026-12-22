@@ -37,9 +37,17 @@ static volatile uint32_t g_rl_r22_post_unmute_cnt = 0u;
 static volatile uint32_t g_rl_r22_path_cnt         = 0u;
 static volatile uint32_t g_rl_r22_need_ee_rebuild  = 1u;
 static volatile uint32_t g_rl_r22_uni_all_cnt      = 0u;
+static volatile uint32_t g_rl_r22_0309_rearmed     = 0u;
 
 static inline void rl_r22_arm_ee_rebuild(void)
 {
+    __atomic_store_n(&g_rl_r22_need_ee_rebuild, 1u, __ATOMIC_RELEASE);
+}
+
+static inline void rl_r22_on_str_wake(void)
+{
+    __atomic_store_n(&g_rl_r22_unmute_tx_cnt, 0u, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_rl_r22_0309_rearmed, 0u, __ATOMIC_RELEASE);
     __atomic_store_n(&g_rl_r22_need_ee_rebuild, 1u, __ATOMIC_RELEASE);
 }
 static volatile uint32_t g_rl_r22_uni_crit_cnt    = 0u;
@@ -199,8 +207,7 @@ static int rl_r22_hook_vdf_uni(const void *buf, uint32_t len, uint32_t ctx,
     uint16_t subsys = rl_r22_u16le(b, 0u);
     uint16_t cmd    = rl_r22_u16le(b, 2u);
     if (subsys != 0x2001u) return rc;
-    static volatile uint32_t s_r22_0309_rearmed = 0u;
-    if (cmd == 0x0309u && __atomic_exchange_n(&s_r22_0309_rearmed, 1u, __ATOMIC_ACQ_REL) == 0u)
+    if (cmd == 0x0309u && __atomic_exchange_n(&g_rl_r22_0309_rearmed, 1u, __ATOMIC_ACQ_REL) == 0u)
         g5_rearm_tp_hw("vdf_0309_boot");
 
     int is_crit = rl_r22_is_crit_vdf_cmd(cmd);

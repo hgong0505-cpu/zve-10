@@ -145,13 +145,24 @@ def _set_readonly(path: Path) -> None:
         pass
 
 
-def find_existing_locked_vault(vault_root: Path = VAULT_ROOT, vault_id: str | None = None) -> Path | None:
+def find_existing_locked_vault(vault_root: Path = VAULT_ROOT, vault_id: str | None = None, a5_tail_sha: str = "") -> Path | None:
     if not vault_root.is_dir():
         return None
-    if vault_id:
-        cand = vault_root / vault_id
-        return cand if (cand / "factory" / ".vault_locked").is_file() else None
     locked = sorted(d for d in vault_root.iterdir() if d.is_dir() and (d / "factory" / ".vault_locked").is_file())
+    if vault_id or a5_tail_sha:
+        if vault_id and (vault_root / vault_id) in locked:
+            return vault_root / vault_id
+        matches: list[Path] = []
+        for d in locked:
+            a5_p = d / "factory" / "nflasha5.bin"
+            if not a5_p.is_file():
+                continue
+            tail = a5_p.open("rb").read(4096)[512:4096]
+            drop_vid = hashlib.sha256(b"\x00" * 512 + tail).hexdigest()[:12]
+            tail_sha = hashlib.sha256(tail).hexdigest()
+            if (vault_id and drop_vid == vault_id) or (a5_tail_sha and tail_sha.startswith(a5_tail_sha)):
+                matches.append(d)
+        return matches[0] if len(matches) == 1 else None
     return locked[0] if len(locked) == 1 else None
 
 

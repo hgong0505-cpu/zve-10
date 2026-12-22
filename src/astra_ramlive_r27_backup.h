@@ -29,6 +29,8 @@
 
 typedef int (*rl_r27_rec_still_fn_t)(const void *in_param, void *out_param);
 typedef int (*rl_r27_enter_rec_fn_t)(const void *in_param);
+typedef int (*rl_r27_power_on_fn_t)(const void *in_param);
+typedef int (*rl_r27_power_off_fn_t)(const void *in_param);
 typedef int (*rl_r27_set_enter_info_fn_t)(const void *in_param, void *rec_info);
 typedef int (*rl_r27_alloc_dmm_fn_t)(void *self, int mode_id, uint32_t *out_hdl, void *buf_tbl);
 typedef int (*rl_r27_get_datasize_fn_t)(uint32_t id);
@@ -38,11 +40,15 @@ static volatile uint32_t       g_rl_r27_mut_noop_cnt     = 0u;
 static volatile uint32_t       g_rl_r27_write_noop_cnt   = 0u;
 static volatile uint32_t       g_rl_r27_rec_still_cnt    = 0u;
 static volatile uint32_t       g_rl_r27_enter_rec_cnt    = 0u;
+static volatile uint32_t       g_rl_r27_power_on_cnt     = 0u;
+static volatile uint32_t       g_rl_r27_power_off_cnt    = 0u;
 static volatile uint32_t       g_rl_r27_set_info_cnt     = 0u;
 static volatile uint32_t       g_rl_r27_alloc_dmm_cnt    = 0u;
 
 static rl_r27_rec_still_fn_t      g_rl_r27_orig_rec_still   = NULL;
 static rl_r27_enter_rec_fn_t      g_rl_r27_orig_enter_rec   = NULL;
+static rl_r27_power_on_fn_t       g_rl_r27_orig_power_on    = NULL;
+static rl_r27_power_off_fn_t      g_rl_r27_orig_power_off   = NULL;
 static rl_r27_set_enter_info_fn_t g_rl_r27_orig_set_info    = NULL;
 static rl_r27_alloc_dmm_fn_t      g_rl_r27_orig_alloc_dmm   = NULL;
 static rl_r27_get_datasize_fn_t   g_rl_r27_get_datasize     = NULL;
@@ -152,6 +158,34 @@ static int rl_r27_wrap_enter_rec(const void *in_param)
     return rc;
 }
 
+static int rl_r27_wrap_power_on(const void *in_param)
+{
+    uint32_t p0 = 0u, p1 = 0u;
+    if (rl_r27_ptr_ok((uintptr_t)in_param)) {
+        const uint32_t *ip = (const uint32_t *)in_param;
+        p0 = ip[0]; p1 = ip[1];
+    }
+    uint32_t seq = __sync_add_and_fetch(&g_rl_r27_power_on_cnt, 1u);
+    logf_("RL_R27_MPR_POWERON #%u: enter in=(0x%x,0x%x)", seq, p0, p1);
+    int rc = g_rl_r27_orig_power_on ? g_rl_r27_orig_power_on(in_param) : -1;
+    logf_("RL_R27_MPR_POWERON #%u: done -> rc=%d", seq, rc);
+    return rc;
+}
+
+static int rl_r27_wrap_power_off(const void *in_param)
+{
+    uint32_t p0 = 0u, p1 = 0u, p2 = 0u;
+    if (rl_r27_ptr_ok((uintptr_t)in_param)) {
+        const uint32_t *ip = (const uint32_t *)in_param;
+        p0 = ip[0]; p1 = ip[1]; p2 = ip[2];
+    }
+    uint32_t seq = __sync_add_and_fetch(&g_rl_r27_power_off_cnt, 1u);
+    logf_("RL_R27_MPR_POWEROFF #%u: enter in=(0x%x,0x%x,0x%x)", seq, p0, p1, p2);
+    int rc = g_rl_r27_orig_power_off ? g_rl_r27_orig_power_off(in_param) : -1;
+    logf_("RL_R27_MPR_POWEROFF #%u: done -> rc=%d", seq, rc);
+    return rc;
+}
+
 static int rl_r27_wrap_set_enter_info(const void *in_param, void *rec_info)
 {
     int rc = g_rl_r27_orig_set_info ? g_rl_r27_orig_set_info(in_param, rec_info) : -1;
@@ -216,17 +250,23 @@ static inline void rl_r27_install_backup_and_mpr(uintptr_t app_base, uintptr_t o
     if (app_base && mp5_base) {
         void *s_rs = dlsym(RTLD_DEFAULT, "_ZN3mpr11RecordStillERKNS_18recordStillInParamEPNS_19recordStillOutParamE");
         void *s_er = dlsym(RTLD_DEFAULT, "_ZN3mpr8EnterRecERKNS_15enterRecInParamE");
+        void *s_pn = dlsym(RTLD_DEFAULT, "_ZN3mpr7PowerOnERKNS_14powerOnInParamE");
+        void *s_po = dlsym(RTLD_DEFAULT, "_ZN3mpr8PowerOffERKNS_15powerOffInParamE");
         void *s_si = dlsym(RTLD_DEFAULT, "_ZN3mpr15SetEnterRecInfoERKNS_15enterRecInParamEPNS_12MovieRecInfoE");
         void *s_ad = dlsym(RTLD_DEFAULT, "_ZN3mpr10DmmMemInfo14AllocDmmMemoryEiPjPNS0_11BufferTableE");
         g_rl_r27_orig_rec_still = s_rs ? (rl_r27_rec_still_fn_t)s_rs : (rl_r27_rec_still_fn_t)(mp5_base + 0x000e9f71u);
         g_rl_r27_orig_enter_rec = s_er ? (rl_r27_enter_rec_fn_t)s_er : (rl_r27_enter_rec_fn_t)(mp5_base + 0x000e0a09u);
+        g_rl_r27_orig_power_on  = s_pn ? (rl_r27_power_on_fn_t)s_pn  : (rl_r27_power_on_fn_t)(mp5_base + 0x000c1c51u);
+        g_rl_r27_orig_power_off = s_po ? (rl_r27_power_off_fn_t)s_po : (rl_r27_power_off_fn_t)(mp5_base + 0x000c1d25u);
         g_rl_r27_orig_set_info  = s_si ? (rl_r27_set_enter_info_fn_t)s_si : (rl_r27_set_enter_info_fn_t)(mp5_base + 0x000d4b1du);
         g_rl_r27_orig_alloc_dmm = s_ad ? (rl_r27_alloc_dmm_fn_t)s_ad : (rl_r27_alloc_dmm_fn_t)(mp5_base + 0x002387f9u);
-        hook_got_slot(app_base, 0x0377b2ecu, (void *)rl_r27_wrap_rec_still,   "appFw GOT[mpr::RecordStill]");
-        hook_got_slot(app_base, 0x0377b34cu, (void *)rl_r27_wrap_enter_rec,   "appFw GOT[mpr::EnterRec]");
+        hook_got_slot(app_base, 0x0377b2ecu, (void *)rl_r27_wrap_rec_still,      "appFw GOT[mpr::RecordStill]");
+        hook_got_slot(app_base, 0x0377b34cu, (void *)rl_r27_wrap_enter_rec,      "appFw GOT[mpr::EnterRec]");
+        hook_got_slot(app_base, 0x0377b114u, (void *)rl_r27_wrap_power_on,       "appFw GOT[mpr::PowerOn]");
+        hook_got_slot(app_base, 0x0377b19cu, (void *)rl_r27_wrap_power_off,      "appFw GOT[mpr::PowerOff]");
         hook_got_slot(mp5_base, 0x00284dfcu, (void *)rl_r27_wrap_set_enter_info, "libmp5 GOT[mpr::SetEnterRecInfo]");
-    hook_got_slot(mp5_base, 0x00283224u, (void *)rl_r27_wrap_alloc_dmm,   "libmp5 GOT[mpr::AllocDmmMemory]");
-        obs_cnt = 4;
+        hook_got_slot(mp5_base, 0x00283224u, (void *)rl_r27_wrap_alloc_dmm,      "libmp5 GOT[mpr::AllocDmmMemory]");
+        obs_cnt = 6;
     }
 
     /* 判据：保持与 AB 对照/r26b 完全一致的异常信号环境，不额外改写 g5 GOT/signal 槽位 */

@@ -39,7 +39,7 @@
 | :---: | :---: | :---: |
 | ![真机拍摄主界面](docs/assets/demo-shooting-ui.jpg) | ![真机新版竖向菜单](docs/assets/demo-new-menu.jpg) | ![创意外观拍摄界面](docs/assets/demo-creative-look-fl.jpg) |
 
-> 以上照片均为开发者本机白色 ZV-E10（FW 2.03）真机实拍。旧版 README 中“创意外观 / LUT 尚未打通”的表述已过时：当前 **78 款胶片滤镜（LIRO 硬件 3D LUT + YAP 硬件颗粒）已在真机打通**，详见下方功能矩阵与 [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md)。
+> 以上照片均为开发者本机白色 ZV-E10（FW 2.03）真机实拍。旧版 README 中“创意外观 / LUT 尚未打通”的表述已过时：当前 **100 款胶片滤镜（4 包 `.zplook`，LIRO 硬件 3D LUT + YAP 硬件颗粒）与 R80/R82/R83 监看伪色/AWB/录像锁定均已在真机打通**，详见下方功能矩阵与 [docs/new-menu-and-solidify-retrospective.md](docs/new-menu-and-solidify-retrospective.md)。
 
 ---
 
@@ -49,7 +49,7 @@
 
 在不改写 `/usr`、不写 `/setting`、不触碰 `WBI1` 的前提下，于四代宿主 `im.elf` 进程内完成五代 ASTRA 的热接管：
 
-- **64 项模块化源码清单**：`tools/build/build_ramlive.py` 约束 60 个 `src/` C/ASM 模块 + 3 个辅助脚本 + 构建器自身共 64 项，单文件强制 `<= 300` 行；产物 `prebuilt/armv7/appFwBoot_ramlive.so`（`450,624 B`，`sha256=b5d1413877d1e934...`，ARMv7 Thumb-2，`e_flags=0x05000002`，`GLIBC <= 2.4`，已合入 H10..H13 触控/回放/IPC 体验修复）唯一导出 `astra_ramlive_trigger`。
+- **70 项模块化源码清单**：`tools/build/build_ramlive.py` 约束全部 70 项纯内存态模块（单文件强制 `<= 300` 行）；产物 `prebuilt/armv7/appFwBoot_ramlive.so`（`514,348 B`，`sha256=f3326b8de849ba5d...`，ARMv7 Thumb-2，`e_flags=0x05000002`，`GLIBC <= 2.4`，已合入 **H10..H21** 真休眠秒醒、机械快门/EFCS 零漏拍、RAW `.ARW` 录图回放、L 点跟手与 3× 平移 / 2× 双指缩放优化，以及 **R80/R82/R83** 监看伪色与 AWB/锁定拓展）唯一导出 `astra_ramlive_trigger`。
 - **16MB 独立工作线程栈**：安全通过 `appFw.so` 的 2,730 个 `.init_array` 全局构造函数（最大单帧 3.28 MB），避免 `im.elf` 默认小栈溢出与 32-bit VMA 耗尽；同时对 `__assert_fail` / `abort` 做非致命免疫，并对 `condition_variable::wait` 做超时兜底。
 - **零 `/setting` 写盘与配置内存影子隔离**：`r27_backup.h` 拦截五代 `Backup_nread_multi` 与全部 `Backup_write/sync/reset` GOT 槽位，五代配置只存在于内存影子，绝不污染四代 `/setting` 出厂标定（`M05` 静态扫描零 `/setting` 写入路径）。
 - **零落盘修改 `im.elf` / `libObj.so` / `viewUnified2.so`**：仅做内存内 `libMWF.so` COW 影子继承补丁与 `/log/astra_g5/share/app` 绑定挂载；四代宿主、镜头通信、触控（`0x026c`）与硬件 GLES 由 `g4_handoff_real_device` 逆序停靠四代 RM 后无缝交接。
@@ -65,7 +65,7 @@
 - **块树零拷贝过户**：利用 `/lib` 目录 inode `46737`（`size=6144`，6 个目录块）中第 6 块 `53600` 末尾的 `760 B` 空隙，离线将原厂 `3,287,604 B` 的 `viewUnified4.so`（`ino=46892`，`i_blocks=6450`，3,225 个数据块）零拷贝过户至同块组的 `viewUnified4_orig.so`（`ino=46771`）——**不复制任何数据块**，仅拆分目录项 `rec_len` 并新增一个 inode；随后在 `ino=46892` 写入 `20,040 B` 的分流垫片 `viewUnified4_astra.so`（新增 21 个 1KB 块：20 个数据块 + 1 个一级间接块）。
 - **83 个 `View*ToInstance` 导出符号精准分流（H10 单按直达）**：
   - `idx=28`（`ViewFnMenuToInstance`）与其余 81 个非触发视图：直通 `viewUnified4_orig.so`，物理 `Fn` 秒开原厂四代快捷菜单；
-  - **`idx=63`（默认首选：`ViewSelfTimerOnBracketToInstance`，四代拍摄 `C1` 绑定［阶段曝光中自拍定时］）**：照片 / 动态影像 / S&Q 三态首按无二级列表弹窗，单按一次 `C1` 直接触发 `astra_ramlive_trigger()`，经六重 Fail-Closed 门禁后约 1–2 秒切入五代 ASTRA（备选单按直达索引：`18`［变焦范围］、`27`［闪光补偿］；`11` 与 `28` 已列入硬黑名单防误触）；
+  - **`idx=63`（默认首选：`ViewSelfTimerOnBracketToInstance`，四代拍摄 `C1` 绑定［阶段曝光中自拍定时］）**：首按无二级列表弹窗，在**已安装镜头且处于四代静止影像（拍照）模式**下单按一次 `C1` 直接触发 `astra_ramlive_trigger()`，经六重 Fail-Closed 门禁后约 1–2 秒切入五代 ASTRA（**注意**：切勿在四代动态影像/视频或 S&Q 模式下按 `C1`，需进入五代后再切换视频/S&Q；备选单按直达索引：`18`［变焦范围］、`27`［闪光补偿］；`11` 与 `28` 已列入硬黑名单防误触）；
   - 门禁拒绝时自动回退原厂四代对应视图；通过 `astra_usb.py update-ramlive --c1-idx <idx>` 可在**零触碰 `/usr`** 下随时热更新引导器或切换触发索引。
 - **H9 免 Pico 纯 USB 只读态 `O_DIRECT` 6 级防撕裂事务（`astra_usb_v4_tx`）**：
   - 真机内核在 `/usr` 保持 `ext2 ro` 只读挂载且 `MAPS_V4_HITS=0` 时允许 `open("/dev/nflasha15", O_RDWR|O_DIRECT)` 直通 `mumin` FTL 同步写透物理 NAND（避开 `remount,rw` 元数据失步与 `WBI1` `s_sbh Page 0` 页缓存遮蔽）；
@@ -86,9 +86,9 @@
 
 | 产物 | 路径 | 大小（Bytes） | SHA-256（前 16 位） | 说明 |
 | :--- | :--- | ---: | :--- | :--- |
-| RAM-Live 引导器 | `prebuilt/armv7/appFwBoot_ramlive.so` | 450,624 | `b5d1413877d1e934` | `M01..M09 PASS`；含 H10..H13 修复；唯一导出 `astra_ramlive_trigger` |
+| RAM-Live 引导器 | `prebuilt/armv7/appFwBoot_ramlive.so` | 514,348 | `f3326b8de849ba5d` | `M01..M09 PASS`；含 H10..H21 修复与 R80..R83 拓展；唯一导出 `astra_ramlive_trigger` |
 | H8 分流垫片 | `prebuilt/armv7/viewUnified4_astra.so` | 20,040 | `3a0da95cd00803c2` | 83 导出符号；`GLIBC_2.4`；零构造函数写盘 |
-| 纯 USB 6 级事务器 | `prebuilt/armv7/astra_usb_v4_tx` | 12,484 | `49e679df44a8984d` | `/usr ro` 挂载态 `O_DIRECT` 正/逆向 6 级防撕裂块写入 |
+| 纯 USB 6 级事务器 | `prebuilt/armv7/astra_usb_v4_tx` | 13,032 | `88f7b2da37d8b763` | `/usr ro` 挂载态 `O_DIRECT` 正/逆向 6 级防撕裂块写入（支持 `WBI1` + `WBI_DROPPED/NORM`） |
 | `O_DIRECT` 备份器 | `prebuilt/armv7/astra_odirect_dump` | 8,884 | `54a4db46abbfccd5` | 绕过 `WBI1 Page 0` 页缓存遮蔽直读物理 NAND + 整盘 SHA-256 |
 | 参考机固化 `/usr` | `build_out/nflasha15_v4shim.bin` | 314,572,800 | `f27687e2eb8354f0` | `V01..V08 PASS`；12 个 4KB 页 / 28 个 1KB 差异块 |
 | 参考机原厂 `/usr` | `firmware/backup/nflasha15.bin` | 314,572,800 | `d9ad99548522727a` | FW 2.03（`30110_06.2026060501`）；用户本机金库存入 `.astra_local/vault/<wbi_id>/` |
@@ -128,7 +128,7 @@ flowchart LR
 ## 全生态真机功能矩阵
 
 > [!TIP]
-> **免 Pico / 免 Zig 纯 USB 首次刷入与对称还原已正式上线（`astra_usb.py`）** —— 仅需一根普通 USB-C 数据线与标准 Python 环境即可完成本机 `O_DIRECT` 防脑裂备份、专属事务包动态合成、6 级防撕裂固化、日常免重刷热更新与一键对称无损还原（默认 `c1_v4_idx=63` 单按 `C1` 秒进五代，并合入 H11/H12/H13 触控跟手与回放放大零断触优化）。
+> **免 Pico / 免 Zig 纯 USB 首次刷入与对称还原已正式上线（`astra_usb.py`）** —— 仅需一根普通 USB-C 数据线与标准 Python 环境即可完成本机 `O_DIRECT` 防脑裂备份、专属事务包动态合成（H16 兼容 `WBI1` 与 `WBI_DROPPED/NORM` 双基线）、6 级防撕裂固化、日常免重刷热更新与一键对称无损还原（默认 `c1_v4_idx=63` 单按 `C1` 秒进五代，并合入 **H14..H21** 真 STR 休眠秒醒、机械快门/EFCS 零漏拍、RAW `.ARW` 录图/回放、L 点对焦跟手及 3× 平移 / 2× 双指缩放优化）。
 
 ### 跨代拍摄核心
 
@@ -136,7 +136,10 @@ flowchart LR
 | :--- | :--- | :--- |
 | **LIRO 收发对齐** | `0x204e` 批量初始化对齐；TX 帧 `1796 B -> 1695 B`（删 `+0x63c` 字节左移，对齐 171 个子项） | `r20.h`、`r21_tx.h` |
 | **VDF 通路** | 静音与画面通路成对补发，回放退取景不黑屏 | `r22_vdf.h`、`r44_pb_sht.h` |
-| **拍照落盘** | 五代拍照写卡正常，`mpr::RecordStill` 与 `DmmMemInfo` 零异常 | `r26_stillrec.h`、`r27_backup.h` |
+| **真实机械快门 / EFCS 零漏拍（H18v6）** | 对齐 `AV-CAM` `0x4105/0x4099/0x40e3` 硬件真值与释放优先自动落位，移除 `0x4049 mask=0x8000` 解锁误吞，机械快门/电子前帘单拍与连拍零漏拍 | `r78_shutter.h`、`r21_tx.h`、`appFwBoot_g4host.c` |
+| **纯 RAW (`.ARW`) 全规格录图与高速回放（H19v2 / H20）** | 修复四代→五代 `0x1006 RawInfo` 跨代插槽错位（新拍 `.ARW` 100% 符合原厂规范）、`libmp5:dmm_alloc` 五代类型 `0x063b..0x06ff` 重映射与 `mpr_ReadStillImage` 容错回退，消除 RAW 预览卡死与 `? 无法显示。` | `r26_stillrec.h`、`r24_mp5.h`、`r44_pb_sht.h`、`wait.h` |
+| **真实 STR 休眠关机与秒醒留驻五代（H15 / H17v5 / H20 / H21）** | 释放四代 UPM 句柄根除 `1967` 断言，拨 `OFF` 真正进入 STR 断电休眠（重负载写卡 20s 握手防黑屏僵死）；再拨 `ON` 原位秒醒直留五代新菜单，完整桥接 `InfraInput/InfraTp/egl*DMP/fbrm_sus/res`，唤醒后按键、触控与 VDF 帧率零退化 | `r73_remocon.h`、`r24_g4rm.h`、`r37_ui60.h`、`wait.h`、`g4host_bridge_media.h` |
+| **拍照落盘与配置隔离** | 五代 JPG/RAW 写卡正常，`mpr::RecordStill` 与 `DmmMemInfo` 零异常，五代配置全内存影子零污染 `/setting` | `r26_stillrec.h`、`r27_backup.h` |
 | **单卡录像** | 录像启停与单卡写入参数纠偏 | `r28_movierec.h`、`r30_rec.h` |
 | **AIF 音频步长转译** | Gen4 AVBBC `AudioInfo`（24 B / `0x18`）→ Gen5 `libmp5`（64 B / `0x40`）影子环转译，抑制无效 KLV | `r32_aif_shim.h` |
 | **UIPC 阻塞消除** | 旁路 `adf_set/get_mic_directivity`，消除录像启停 3–4 秒阻塞 | `r35.h` |
@@ -147,7 +150,8 @@ flowchart LR
 
 | 能力 | 真机表现 | 关键源码 / 参数 |
 | :--- | :--- | :--- |
-| **78 款胶片滤镜 + YAP 颗粒** | 衍生自 `nolan2628/ZVE10-Plugin`（GPL-3.0）：LIRO 硬件 3D LUT + 24-Coef 色彩矩阵；三层架构按需流式加载单条 `2604 B`；YAP 硬件五档胶片颗粒；SD 卡 `B:/ASTRA/luts` 优先，机身 `/log/astra_g5/luts` 只读兜底；3 包 `.zplook`：`01_default_56.zplook`（56 款）、`02_fuji_12.zplook`（12 款）、`03_arri_10.zplook`（10 款） | `r72_lut.h`、`r72_lut_hw.h`、`r72_lut_blob.h`、`r70_sdcore.h` |
+| **100 款胶片滤镜 + YAP 颗粒** | 衍生自 `nolan2628/ZVE10-Plugin`（GPL-3.0）：LIRO 硬件 3D LUT + 24-Coef 色彩矩阵；三层架构按需流式加载单条 `2604 B`；YAP 硬件五档胶片颗粒；SD 卡 `B:/ASTRA/luts` 优先，机身 `/log/astra_g5/luts` 只读兜底；4 包 `.zplook`：`01_default_67.zplook`（67 款）、`02_fuji_12.zplook`（12 款）、`03_arri_10.zplook`（10 款）、`04_vlog_alchemy_11.zplook`（11 款） | `r72_lut.h`、`r72_lut_hw.h`、`r72_lut_blob.h`、`r72_lut_dec.h`、`r70_sdcore.h` |
+| **AWB 优先级优化 & RAW 位深 / 监看还原 + 伪色 / 录像自动锁定（R80 / R82 / R83）** | 衍生自 `nolan2628/ZVE10-Plugin`（GPL-3.0）：纯内存 AWB 白色/氛围优先级补丁与三档 RAW 位深（默认关闭防偏色）；10 种仅监看 Log/HLG/Cine 还原曲线与机背 LCD 曝光辅助伪色（支持 SD 卡自定义阈值）；录像边沿自动锁定/解锁 AWB/AE，侧车记录滤镜日志与录像元数据 | `r80_avcam_patch.h`、`r82_monitor.h`、`r83_assist.h` |
 | **33 位点视频超采样（8 档）** | 同步自 `nolan2628/ZVE10-Plugin`（GPL-3.0）：33 处 AV-CAM 超采样位点 + 8 档模式可调；已彻底移除 OpenGate 并解决视频切拍照竞态 | `r38_og.h`、`r72_hires_tbl.h`、`r37_video.h` |
 | **机背屏幕实时校色** | 同步自 `nolan2628/ZVE10-Plugin`（GPL-3.0）：`/dev/mem` 只读备份 VPH 参数，`640×480 RGBA4444` 叠加层 80ms 节拍实时校色；零 `/setting` 写入 | `r40_cal.h`、`r54_menu_render.h` |
 | **自定义 WAV 快门音 + 16 档音量联动** | WAV → Sony F0（24 kHz / 32 B 块）实时转码，`<0.5 ms` 内联播放；SD 卡 `B:/ASTRA/sounds` 优先 + `/log/astra_g5/sounds` 兜底；菜单 16 档音量 `raw=0..15` 映射 UI `15..0` | `r40_snd.h`、`r40_snd_data.h`、`r43_sdwav.h`、`r75_touch_snd.h`、`r78_shutter.h` |
@@ -157,7 +161,7 @@ flowchart LR
 
 | 能力 | 真机表现 | 关键源码 / 参数 |
 | :--- | :--- | :--- |
-| **60Hz 刷新 + 全界面单次触控直达** | 帧门限 `9900/9901 us` + `16.67 ms` 锁相环；修复有符号 `tmout_ms=-1` 静态菜单假死；`GestureAnalyzer` 300ms→15ms、点按半径 5px→28px、`MenuTab` 定时器 300ms→60/80ms、`MenuItem+0x3f8` 点击穿透，一级菜单与取景底栏单击即响 | `r37_ui60.h`、`r38_ui.h`、`r38_canvas.h`、`r38_font.h`、`r54_menu_render.h`、`r75_touch_snd.h` |
+| **60Hz 刷新 + 防跳格 + L 点跟手 + 3× 平移 / 2× 双指缩放（H14 / H20 / H21）** | 帧门限 `9900/9901 us` + `16.67 ms` 锁相环；根治原生五代菜单方向键双缓冲跳格；L 点自由对焦 `2px` 零延迟跟手且支持边缘全屏拖拽；回放放大单指拖拽 `3×` 平移增益 + 双指捏合 `(d_curr/d_orig)^2` `2×` 对称缩放与按槽位多指隔离 | `r37_ui60.h`、`r35.h`、`r75_touch_snd.h`、`r38_ui.h`、`r54_menu_render.h` |
 | **原生融合「★ 我的菜单」（Tab[0]）** | 9 项拓展能力原生融合：8 档超采、ISO AUTO 最小速度、12 组滤镜包、26 款胶片滤镜、10 档浓度/颗粒、快门音、校色、色温、恢复；独立字符串 ID `0x02ff1000..0x02ff133f` 零串字 | `r64_mymenu.h`、`r74_minss.h` |
 | **原生硬件隐藏菜单与自定义按键/拨轮恢复** | 解锁 ZV-E10 控制转盘 + 控制拨轮/我的转盘双编码器；106 项原生硬件隐藏菜单与自定键/转盘功能表（`model_id=5` 权限位同步） | `r76_hw_menu.h`、`r76_dial.h` |
 | **Wi-Fi 5GHz 双频解锁 + 蓝牙 App / 遥控器闭环** | 国行单频 NVRAM 覆盖为双频 `bcm4339_*_05.txt`（2.4G ch1..13 + 5G ch36..48/149..165）；缺失 ODL 模块零泄漏虚拟化、BLE 配对放行；修复 `0x02b1da70` SSDP 广播与 `W01` 二维码（`0x01b5 -> 0x01b4`）；释放四代 `ObjRemote` 队列 `0x01690472` 打通手机无线遥控 | `r60_wifi5g.h`、`r60_ble_app.h`、`r61_wireless.h`、`r62_net_menu.h`、`r65_sm_remote.h`、`r67_sm_qr.h`、`r73_remocon.h` |
@@ -188,7 +192,7 @@ flowchart LR
 | **本轮锁定四代** | 开机后按住 `MENU` 不放再按 `C1` | 六重门禁识别物理救援键并拒绝进入五代，写入 `/tmp_network/s4`（纯 RAM tmpfs）会话锁；本轮后续单按 `C1` 均零开销透传四代原厂功能，关机即解除 |
 | **SD 卡离线禁用** | SD 卡根目录放置空文件 `ASTRA_OFF` | 插卡期间永久留在四代（`GATE1B_SD_OFF`）；拔卡或删除文件即恢复 |
 | **连续失败自动熔断** | 连续 2 次进入五代未稳定出帧（`fail_v2 >= 2`） | 自动熔断留在原厂四代（Fail-Closed）；五代稳定出帧后自动原子清零 `fail_v2` |
-| **免电脑一键复位** | SD 卡根目录放置 `ASTRA_RESET`，开机按一次 `C1` | 清零 `/log/astra_state/fail_v2` 并清理熔断标记，解除连续 2 次失败熔断，无需连接电脑。备选：同时按住 `PLAY + DELETE` 再按 `C1`（部分四代取景态下优先使用 SD 卡 `ASTRA_RESET`） |
+| **免电脑一键复位** | 装好镜头并切回四代**拍照模式**重启后：同时按住 `PLAY + DELETE` 再按 `C1`，或在 SD 卡根目录放置 `ASTRA_RESET` 开机按一次 `C1` | 清零 `/log/astra_state/fail_v2` 并清理熔断标记，解除因未装镜头或在视频/S&Q 模式下误触 `C1` 导致的连续 2 次失败熔断，无需连接电脑 |
 | **USB 调试态保护** | 开机时检测到电脑 USB 数据连接 | 自动留在四代维护态；纯充电宝供电不误拦（可通过 `/log/astra_state/allow_usb_boot` 显式放行） |
 
 ### 2. 硬件兜底：RP2040 Pico 开漏注入与 Fastboot 救砖
@@ -266,7 +270,7 @@ uv run --with pyusb --with libusb-package python tools/flash/flash_robust.py `
 
 ## 免 Pico / 免 Zig 纯 USB 四步快速开始（推荐）
 
-无需 RP2040 Pico 硬件注入器，也无需安装 `ziglang` 交叉编译器：仓库已在 `prebuilt/armv7/` 附带 8 件零专有字节 GPL-3.0 开源预编译 ARMv7 载荷与 3 组 78 款 `.zplook` 胶片滤镜包（源自 `nolan2628/ZVE10-Plugin`），仅需一根普通 USB-C 数据线即可通过统一入口 `astra_usb.py` 完成全自动防脑裂备份、动态事务包合成、首次固化、日常热更新与对称还原。
+无需 RP2040 Pico 硬件注入器，也无需安装 `ziglang` 交叉编译器：仓库已在 `prebuilt/armv7/` 附带 8 件零专有字节 GPL-3.0 开源预编译 ARMv7 载荷与 4 组 100 款 `.zplook` 胶片滤镜包（源自 `nolan2628/ZVE10-Plugin`），仅需一根普通 USB-C 数据线即可通过统一入口 `astra_usb.py` 完成全自动防脑裂备份（兼容 `WBI1` 与 `WBI_DROPPED/NORM`）、动态事务包合成、首次固化、日常热更新与对称还原。
 
 ### 用 AI Agent 自动引导刷机（一键复制防踩坑提示词）
 
@@ -277,7 +281,7 @@ uv run --with pyusb --with libusb-package python tools/flash/flash_robust.py `
 
 执行要求：
 1. 全程只允许使用顶层统一入口 `astra_usb.py`，严禁运行任何已硬锁的旧脚本或 `mount -o remount,rw /usr`。
-2. 每一步涉及连接相机或写入前，先用简短清晰的话告诉我相机端该怎么操作（尤其是开机后不要按 Fn/C1、Windows 下 Zadig 需要绑定 054C:0D95 和 054C:0336 两个 WinUSB 驱动、刷完必须先拨 OFF 等 3 秒再拔线），等我确认后再执行命令。
+2. 每一步涉及连接相机或写入前，先用简短清晰的话告诉我相机端该怎么操作（尤其是刷机前必须先安装好镜头、相机切到「静止影像（拍照）」模式且开机后不要按 Fn/C1、Windows 下 Zadig 需要绑定 054C:0D95 和 054C:0336 两个 WinUSB 驱动、刷完必须先拨 OFF 等 3 秒再拔线、开机在拍照模式下按 C1 进入新菜单），等我确认后再执行命令。
 3. `astra_usb.py backup / install / restore` 需要整盘 O_DIRECT 读写校验（耗时约 4~8 分钟），执行时必须将命令超时设为 15 分钟（900 秒）以上或后台等待完成，严禁中途超时强杀，且同一时刻只允许运行 1 个访问相机 USB 的进程。
 
 现在请先帮我运行 `astra_usb.py doctor --offline` 检查本机环境，然后询问我自备的 ZV-1M2 官方固件解包目录路径。
@@ -288,6 +292,7 @@ uv run --with pyusb --with libusb-package python tools/flash/flash_robust.py `
 | 项目 | 要求与说明 |
 | :--- | :--- |
 | **相机固件版本** | 必须为 Sony ZV-E10 官方 **`FW 2.03`**（机身 `/version.txt` 为 `30110_06.2026060501`），电池电量 **≥ 50%** |
+| **安装镜头与拍照模式（必做）** | **刷机前及日常开机进入五代前必须先安装好 E 卡口镜头**（切勿无镜头空机身操作），并将四代机身切换至 **「静止影像（拍照）」模式**（P / A / S / M / 智能自动均可；**严禁在四代动态影像/视频或 S&Q 模式下按 `C1` 进入五代**，否则四代视频待机管线占用显示缓冲会导致黑屏卡死并触发 `fail_v2` 自动熔断；进入五代 ASTRA 后再切换视频/S&Q 录制可正常使用） |
 | **相机 USB 设置** | 在原厂四代菜单将 **`MENU -> 设置 -> USB 连接`** 设为 **「大容量存储」（Mass Storage）**，`USB LUN 设定` 设为「多个」或默认；开机插线前**切勿按 `Fn` 或 `C1`**（保持 `MAPS_V4_HITS=0`） |
 | **ZV-1M2 五代官方固件解包目录** | 从合法持有的 Sony ZV-1M2 官方固件解包（包含 `lib/` 与 `share/app/` 232 项资源，解包方法见 [docs/firmware-extraction.md](docs/firmware-extraction.md)） |
 | **宿主机环境** | Python 3.10+（推荐使用 [`uv`](https://docs.astral.sh/uv/)：`uv sync` 自动安装 `pyelftools`、`pyusb`、`libusb-package`、`pycryptodome`、`fonttools`），以及普通 USB-C 数据线（直插主板后置 USB 口，避开扩展坞） |
@@ -327,7 +332,7 @@ uv run python astra_usb.py doctor
 uv run python astra_usb.py doctor --offline
 ```
 
-- 自动核验 `prebuilt/armv7/` 8 件预编译载荷 SHA-256、78 款胶片滤镜包、BYOF 就绪态、USB 双 PID 握手、相机固件版本 `30110_06.2026060501` 以及 `MAPS_V4_HITS=0`。
+- 自动核验 `prebuilt/armv7/` 8 件预编译载荷 SHA-256、4 包 100 款胶片滤镜包、BYOF 就绪态、USB 双 PID 握手、相机固件版本 `30110_06.2026060501` 以及 `MAPS_V4_HITS=0`。
 
 #### Step 3：一键 `O_DIRECT` 原厂金库锁定 + 动态合成 Bundle + 6 级防撕裂固化
 
@@ -340,8 +345,8 @@ uv run python astra_usb.py install --confirm
 - **刷后退场与单按 `C1` 直达设置（务必按顺序操作）**：
   1. 终端打印 `PASS | ASTRA_USB_SOLIDIFIED` 后，**先将相机电源开关拨至 `OFF`**，等待底盘指示灯熄灭约 3 秒完成 FTL 干净挂起；
   2. **拔掉电脑 USB 数据线**，重新拨 `ON` 开机；
-  3. *（仅首次设置一次）* 进入原厂四代 `MENU -> 拍摄设置2 -> ［自定义键］（静止影像）`，将 **［自定义按钮 1］（`C1`）** 设为 **［阶段曝光中自拍定时］**（对应默认 `--c1-idx 63`；动态影像［自定义键］设为［跟随自定义］），拨 `OFF -> ON` 保存一次；
-  4. 此后在取景界面**单按一次 `C1`** 即可 1~2 秒直达五代 ASTRA 系统，按物理 **`Fn`** 仍秒开原厂四代快捷菜单！
+  3. *（仅首次设置一次）* 进入原厂四代 `MENU -> 拍摄设置2 -> ［自定义键］（静止影像）`，将 **［自定义按钮 1］（`C1`）** 设为 **［阶段曝光中自拍定时］**（对应默认 `--c1-idx 63`），确保机身顶部模式切在 **「静止影像（拍照）」模式** 后拨 `OFF -> ON` 保存一次；
+  4. 此后每次开机确保**已安装镜头**且停在四代 **「静止影像（拍照）」取景界面**（切勿停在四代视频或 S&Q 模式），**单按一次 `C1`** 即可 1~2 秒直达五代 ASTRA 系统（进入五代后再切换视频/S&Q 均可正常使用），在四代按物理 **`Fn`** 仍秒开原厂快捷菜单！
 - **日常零 `/usr` 热更新**：后续升级 `appFwBoot_ramlive.so` 或免重刷切换触发键（如 `--c1-idx 18`［变焦范围］、`--c1-idx 27`［闪光补偿］），只需运行 `uv run python astra_usb.py update-ramlive --c1-idx 63`（零触碰 `/dev/nflasha15`）。
 
 #### Step 4：随时一键 6 级逆序对称还原 100% 原厂 `/usr`
@@ -453,7 +458,7 @@ uv run --with pyelftools python tools/build/p2_patch_soname.py
 uv run --with ziglang --with pyelftools python tools/build/build_v4_shim_image.py
 ```
 
-预期产物：`build_out/appFwBoot_ramlive.so`（446,272 B）、`build_out/viewUnified4_astra.so`（20,040 B）、`build_out/nflasha15_v4shim.bin`（314,572,800 B，5 个 256 KiB 差异分片），终端最终输出 `PASS | V01..V08 校验完成 (失败=[])`。
+预期产物：`build_out/appFwBoot_ramlive.so`（514,348 B）、`build_out/viewUnified4_astra.so`（20,040 B）、`build_out/nflasha15_v4shim.bin`（314,572,800 B，5 个 256 KiB 差异分片），终端最终输出 `PASS | V01..V08 校验完成 (失败=[])`。
 
 #### Gate G0：主机离线产物哈希与 Dry-Run 预检（不连机）
 
@@ -467,7 +472,7 @@ EXPECTED = {
     "firmware/backup/nflasha15.bin": (314572800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
     "build_out/nflasha15_v4shim.bin": (314572800, "f27687e2eb8354f0d9b845d01a814ad9a41030d6de9ac0db03868f04dcccc83f"),
     "build_out/viewUnified4_astra.so": (20040, "3a0da95cd00803c2ac215759720c698d5759eb8df12dfede0e1f883d2dd0888d"),
-    "prebuilt/armv7/appFwBoot_ramlive.so": (450624, "b5d1413877d1e934a8f7af48aef835faed48133db273888caa1a94fb4c60a907"),
+    "prebuilt/armv7/appFwBoot_ramlive.so": (514348, "f3326b8de849ba5deb5d4e3574a2699db22ab426f576318105ca4f2116190e10"),
     "tools/flash/hardware/stage1.bin": (7636, "8573b5d1a1e18b0b71269d3f163f9fec56ecbbd9544693a5b73687968bab9f19"),
 }
 for rel, (exp_sz, exp_sha) in EXPECTED.items():
@@ -493,7 +498,7 @@ uv run --with pyusb --with libusb-package python tools/flash/flash_robust.py `
 
 #### Gate G1：机身物理前置项确认
 
-- 相机电池至少 2 格（≥ 50%）。
+- **已安装 E 卡口镜头**，相机处于四代 **「静止影像（拍照）」模式**，电池至少 2 格（≥ 50%）。
 - 在四代原厂菜单 **「自定义键（拍摄）」→ 将 `C1` 设为「图片配置文件」（Picture Profile）**（对应 `idx=51` `ViewPictureProfileToInstance`）；物理 `Fn` 固定走 `idx=28` `ViewFnMenuToInstance` 原生直通四代快捷菜单。设置后拨 `OFF -> ON` 保存一次。
 - 可选：相机四代开机 USB 模式下幂等复跑 `uv run python tools/flash/ramlive_launch.py stage-booter`；全部 `[SKIP]` 即确认 `/log/astra_g5` 资产一致（约 5 秒）。
 
@@ -636,7 +641,7 @@ finally:
 
 #### Gate G6：真机冷 / 暖双路径验收矩阵
 
-> 测试单按 `C1` 进入五代时，请拔掉电脑 USB 数据线；插着电脑 USB 时门禁可能将其识别为调试救援态而留在四代。
+> 测试单按 `C1` 进入五代时，请确保**已安装镜头**、拔掉电脑 USB 数据线，且开机停在四代 **「静止影像（拍照）」取景模式**（切勿在四代动态影像/视频或 S&Q 模式下按 `C1`）。
 
 | 序号 | 测试路径 | 用户动作 | 期望结果（通过判据） |
 | :---: | :--- | :--- | :--- |
@@ -687,7 +692,7 @@ finally:
 本项目建立在以下开源研究与工程工作之上，谨向各上游作者与社区致谢：
 
 - [nolan2628/ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public)（GPL-3.0）—— 上游基础架构与早期跨代移植工程基线（含 `camtool` 上游；详见 [CITATION.cff](CITATION.cff)）。
-- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）—— 3 组 78 款 `ZPLOOK01` 胶片滤镜包（含 `01_default_56.zplook`）、LIRO 硬件 3D LUT / 色彩矩阵钩子与 SHM 协议（`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h`）、33 位点视频超采样表（`r72_hires_tbl.h` / `r38_og.h`）及机背屏幕实时校色优化（`r40_cal.h`）的上游实现来源。
+- [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin)（GPL-3.0）—— 4 组 100 款 `ZPLOOK01` 胶片滤镜包（`01_default_67.zplook` / `02_fuji_12.zplook` / `03_arri_10.zplook` / `04_vlog_alchemy_11.zplook`）、LIRO 硬件 3D LUT / 色彩矩阵钩子与 SHM 协议（`r72_lut_blob.h` / `r72_lut_hw.h` / `r72_lut.h` / `r72_lut_dec.h`）、33 位点视频超采样表（`r72_hires_tbl.h` / `r38_og.h`）、机背屏幕实时校色优化（`r40_cal.h`）以及 AWB/RAW 位深/监看伪色/录像锁定（`r80_avcam_patch.h` / `r82_monitor.h` / `r83_assist.h`）的上游实现来源。
 - [dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)（MIT）—— 索尼微单 Fastboot 协议、`stage1.bin` / `stage2-flash.bin` 1 MiB Sparse 刷写与 Darwin `0x16` 硬件保活。
 - [dino2048/ZV-E10-Mods](https://github.com/dino2048/ZV-E10-Mods)（GPL-3.0）—— ISO AUTO 最小快门速度（`r74_minss`）移植来源。
 - [chocotan/zve10-qemu](https://github.com/chocotan/zve10-qemu) —— QEMU `-M zve10` 机器模型与 ZV-E10 仿真环境。

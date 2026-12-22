@@ -23,6 +23,7 @@
 
 typedef uint32_t *(*rl_r44_get_u32p_fn_t)(void);
 typedef void      (*rl_r44_send_disp9_fn_t)(uint8_t *pkt9);
+typedef uintptr_t (*rl_r44_disp_raw_fn_t)(uintptr_t, const uint8_t *, uint32_t, uintptr_t, uintptr_t, uintptr_t);
 typedef int       (*rl_r44_sdf_uni_fn_t)(const void *buf, uint32_t len, uint32_t ctx, uint32_t qid, uint32_t flag);
 typedef int       (*rl_r45_vdf_recv_fn_t)(void *out_buf, uint32_t len, uint32_t qid);
 typedef int       (*rl_r45_dfi_recv_fn_t)(void *self, uint32_t qid, void *msg, uint32_t tmo);
@@ -33,10 +34,13 @@ static uintptr_t                 g_rl_r44_app_base         = 0u;
 static volatile uint32_t         g_rl_r23_silent_mode      = 0u, g_rl_r23_drive_mode = 0xffu;
 static volatile uint32_t        *g_rl_r44_silent_ptr       = NULL;
 static rl_r44_send_disp9_fn_t    g_rl_r44_send_disp9       = NULL;
+static rl_r44_disp_raw_fn_t      g_rl_r44_disp_cmd_raw     = NULL;
+static volatile uint32_t         g_rl_r44_app_seq_tok      = 0x80000001u;
+static volatile uint32_t         g_rl_r78_still_lv         = 0u, g_rl_r78_lv_curtain = 0xffu;
 static rl_r44_set_beep_cfg_fn_t  g_rl_r44_set_beep_cfg     = NULL;
 static rl_r45_vdf_recv_fn_t      g_rl_r45_orig_vdf_recv    = NULL, g_rl_r52_orig_vdf_recv_ex = NULL;
 static rl_r45_dfi_recv_fn_t      g_rl_r45_orig_dfi_recv    = NULL, g_rl_r50_orig_dfi_recv_ex = NULL;
-static volatile long             g_rl_r45_sdf_recv_tid     = 0;
+static volatile long             g_rl_r45_sdf_recv_tid     = 0, g_rl_r52_readstill_tmo_tid = 0;
 static uint32_t                  g_rl_r52_dummy_mpr_evt[1024];
 static volatile uint32_t g_rl_r45_disp_seq = 0u, g_rl_r44_slots_inited = 0u, g_rl_r52_mpr_fb_cnt = 0u;
 static volatile uint32_t g_rl_r47_app_e3 = 0u, g_rl_r47_app_05 = 0u, g_rl_r44_last_elec = 0xffffffffu;
@@ -93,18 +97,20 @@ static inline void rl_r44_send_one_disp9(uint16_t cmd, uint8_t val)
     g_rl_r44_send_disp9(pkt);
 }
 
-static inline void rl_r44_apply_shutter_hw_now(uint32_t elec, const char *why)
+static inline uintptr_t rl_r44_send_lv_3034(uint8_t val)
 {
-    __atomic_store_n(&g_rl_r23_silent_mode, elec ? 1u : 0u, __ATOMIC_RELEASE);
-    if (!g_rl_r44_send_disp9) return;
-    if (elec != 0u) { rl_r44_send_one_disp9(0x4099u, 0u); rl_r44_send_one_disp9(0x4105u, 2u); rl_r44_send_one_disp9(0x40e3u, 1u); }
-    else            { rl_r44_send_one_disp9(0x40e3u, 0u); rl_r44_send_one_disp9(0x4105u, 0u); rl_r44_send_one_disp9(0x4099u, 1u); }
-    uint32_t n = __sync_add_and_fetch(&g_rl_r44_sht_hw_cnt, 1u);
-    uint32_t cur_v = g_rl_r44_silent_ptr ? __atomic_load_n(g_rl_r44_silent_ptr, __ATOMIC_ACQUIRE) : 0u;
-    uint32_t def_v = g_rl_r44_silent_ptr ? __atomic_load_n(g_rl_r44_silent_ptr + 2, __ATOMIC_ACQUIRE) : 0u;
-    if (n <= 48u) logf_("RL_R44_SHT_HW #%u [%s]: elec=%u s2d2=(0x%x,def=0x%x) app=(e3=%u,05=%u) seq=0x%x",
-                        n, why ? why : "?", elec, cur_v, def_v,
-                        (unsigned)g_rl_r47_app_e3, (unsigned)g_rl_r47_app_05, (unsigned)g_rl_r45_disp_seq);
+    if (!g_rl_r44_disp_cmd_raw) return 0u;
+    uint32_t t = __atomic_load_n(&g_rl_r44_app_seq_tok, __ATOMIC_RELAXED);
+    uint8_t pkt[12] = { 0u, 0u, 0x34u, 0x30u, (uint8_t)t, (uint8_t)(t >> 8), (uint8_t)(t >> 16), (uint8_t)(t >> 24), val, 0u, 0u, 0u };
+    return g_rl_r44_disp_cmd_raw(0x00030001u, pkt, 9u, 0u, 0u, 0u);
+}
+
+static inline uintptr_t rl_r44_send_commit_4081(void)
+{
+    if (!g_rl_r44_disp_cmd_raw) return 0u;
+    uint32_t t = __atomic_load_n(&g_rl_r44_app_seq_tok, __ATOMIC_RELAXED);
+    uint8_t pkt[12] = { 5u, 0u, 0x81u, 0x40u, (uint8_t)t, (uint8_t)(t >> 8), (uint8_t)(t >> 16), (uint8_t)(t >> 24), 0u, 0u, 0u, 0u };
+    return g_rl_r44_disp_cmd_raw(0x00040193u, pkt, 12u, 0u, 0u, 0u);
 }
 
 static int rl_r45_wrap_dfi_recv(void *self, uint32_t qid, void *msg, uint32_t tmo)
@@ -125,13 +131,20 @@ static void *rl_r52_mpr_iter_deref(void **it)
 {
     uint8_t *pair = (uint8_t *)(*it) + 16u;
     uintptr_t lr = (uintptr_t)__builtin_return_address(0) & ~(uintptr_t)1u;
-    if (g_rl_r44_app_base && (lr - g_rl_r44_app_base) == 0x02b883c6u && *(void **)(pair + 4u) == NULL) {
-        g_rl_r52_dummy_mpr_evt[1] = 2u; /* +0x04: mpr_err = 2，其余枚举域为 0 防断言 */
-        *(void **)(pair + 4u) = (void *)g_rl_r52_dummy_mpr_evt;
-        uint32_t n = __sync_add_and_fetch(&g_rl_r52_mpr_fb_cnt, 1u);
-        if (n <= 32u) {
-            logf_("RL_R52_MPR_EVT_FALLBACK #%u: tid=%ld evtid=0x%x -> err=2",
-                  n, (long)syscall(224), *(const uint32_t *)pair);
+    if (g_rl_r44_app_base && (lr - g_rl_r44_app_base) == 0x02b883c6u) {
+        uint32_t evtid = *(const uint32_t *)pair;
+        void *val = *(void **)(pair + 4u);
+        long tid = (long)syscall(224);
+        if (val == NULL) {
+            g_rl_r52_dummy_mpr_evt[1] = 2u;
+            *(void **)(pair + 4u) = (void *)g_rl_r52_dummy_mpr_evt;
+            uint32_t n = __sync_add_and_fetch(&g_rl_r52_mpr_fb_cnt, 1u);
+            if (n <= 32u) logf_("RL_R52_MPR_EVT_FALLBACK #%u: tid=%ld evtid=0x%x -> err=2", n, tid, evtid);
+        } else if (evtid == 0x100fu && __atomic_load_n(&g_rl_r52_readstill_tmo_tid, __ATOMIC_ACQUIRE) == tid) {
+            __atomic_store_n(&g_rl_r52_readstill_tmo_tid, 0, __ATOMIC_RELEASE);
+            ((uint32_t *)val)[1] = 2u;
+            uint32_t n = __sync_add_and_fetch(&g_rl_r52_mpr_fb_cnt, 1u);
+            if (n <= 32u) logf_("RL_H19_READSTILL_TMO_ERR #%u: tid=%ld evtid=0x100f -> mpr_err=2", n, tid);
         }
     }
     return pair;
@@ -145,17 +158,16 @@ static inline int rl_r52_run_sdf_vdf_recv(rl_r45_vdf_recv_fn_t orig_fn, uintptr_
     __atomic_store_n(&g_rl_r45_sdf_recv_tid, tid, __ATOMIC_RELEASE);
     int rc = orig_fn ? orig_fn(out_buf, len, qid) : 1;
     __atomic_store_n(&g_rl_r45_sdf_recv_tid, 0, __ATOMIC_RELEASE);
+    /* H19: set_raw_develop (+0x2b2b866) 不检 rc 仅检 [out_buf+4]，超时强制置错=1 防全零伪成功 */
+    if (rc != 0 && off == 0x02b2b866u && out_buf && len >= 8u) ((uint32_t *)out_buf)[1] = 1u;
     uint32_t dt = (uint32_t)(g5_msec_now() - t0);
     uint32_t w0 = 0u, w4 = 0u, w8 = 0u;
-    if (out_buf && len >= 12u) {
-        const uint32_t *u = (const uint32_t *)out_buf;
-        w0 = u[0]; w4 = u[1]; w8 = u[2];
-    }
+    if (out_buf && len >= 12u) { const uint32_t *u = (const uint32_t *)out_buf; w0 = u[0]; w4 = u[1]; w8 = u[2]; }
+    else if (out_buf && len >= 8u) { const uint32_t *u = (const uint32_t *)out_buf; w0 = u[0]; w4 = u[1]; }
     uint32_t n = __sync_add_and_fetch(&g_rl_r45_sdf_rcv_cnt, 1u);
-    if (n <= 48u || rc != 0 || w8 != 0u || dt >= 500u) {
+    if (n <= 48u || rc != 0 || w8 != 0u || dt >= 500u)
         logf_("RL_R45_SDF_RCV #%u: lr=+0x%x qid=0x%x len=%u rc=%d dt=%ums hdr=(0x%08x,0x%08x) err=0x%x",
               n, (unsigned)off, qid, len, rc, dt, w0, w4, w8);
-    }
     return rc;
 }
 
@@ -163,10 +175,9 @@ static int rl_r45_hook_vdf_recv(void *out_buf, uint32_t len, uint32_t qid)
 {
     uintptr_t lr = (uintptr_t)__builtin_return_address(0) & ~(uintptr_t)1u;
     uintptr_t off = (g_rl_r44_app_base && lr >= g_rl_r44_app_base) ? (lr - g_rl_r44_app_base) : 0u;
-    int is_sdf = (off == 0x02b28f12u || off == 0x02b28f24u || off == 0x02b292e6u || off == 0x02b292fau ||
-                  off == 0x02b29abcu || off == 0x02b29ad0u || off == 0x02b2a30au || off == 0x02b2a31eu ||
-                  off == 0x02b2a7b2u || off == 0x02b2a7c6u);
-    if (!is_sdf) return g_rl_r45_orig_vdf_recv ? g_rl_r45_orig_vdf_recv(out_buf, len, qid) : 1;
+    /* H19v2: 仅覆盖 11 个回放 SDF + set_raw_develop (+0x2b2b866) 接收点，排除 0x2b2beec 显示命令 */
+    if (off < 0x02b28f00u || off > 0x02b2b870u)
+        return g_rl_r45_orig_vdf_recv ? g_rl_r45_orig_vdf_recv(out_buf, len, qid) : 1;
     return rl_r52_run_sdf_vdf_recv(g_rl_r45_orig_vdf_recv, off, out_buf, len, qid);
 }
 
@@ -174,6 +185,7 @@ static int rl_r52_hook_vdf_recv_ex(void *out_buf, uint32_t len, uint32_t qid)
 {
     uintptr_t lr = (uintptr_t)__builtin_return_address(0) & ~(uintptr_t)1u;
     uintptr_t off = (g_rl_r44_app_base && lr >= g_rl_r44_app_base) ? (lr - g_rl_r44_app_base) : 0u;
+    /* H19v2: 严格限定 2 个回放扩展接收点，禁止 Hook 后台全局 VDF 事件循环 +0x2b2e898 (qid=0x611a) */
     if (off != 0x02b29f88u && off != 0x02b29f96u)
         return g_rl_r52_orig_vdf_recv_ex ? g_rl_r52_orig_vdf_recv_ex(out_buf, len, qid) : 1;
     return rl_r52_run_sdf_vdf_recv(g_rl_r52_orig_vdf_recv_ex, off, out_buf, len, qid);
@@ -211,23 +223,13 @@ static inline int rl_r44_try_adapt_sdf_cmd(
         if (pkt[0x24u] == 0u && pkt[0x25u] == 0u) pkt[0x25u] = 1u;
         if (pkt[0x30u] > 3u) pkt[0x30u] = 0u;
         pkt[0x31u] = pkt[0x31u] ? 1u : 0u;
-        if ((pkt[0x32u] | pkt[0x33u] | pkt[0x34u]) == 0u) {
-            pkt[0x33u] = 0x80u;
-            pkt[0x34u] = 0x80u;
-        }
+        if ((pkt[0x32u] | pkt[0x33u] | pkt[0x34u]) == 0u) { pkt[0x33u] = 0x80u; pkt[0x34u] = 0x80u; }
     } else if (mid == 1u && len == 0x30u) {
         ack = 0x8301u; cmp = 0x8302u; pkt[0x15u] = 0u;
-        if ((pkt[0x24u] | pkt[0x25u] | pkt[0x26u]) == 0u) {
-            pkt[0x25u] = 0x80u;
-            pkt[0x26u] = 0x80u;
-        }
-    } else if (mid == 2u && len == 0x38u) {
-        ack = 0x8306u; cmp = 0x8307u; pkt[0x15u] = 0u;
-    } else if (mid == 4u && len == 0x50u) {
-        ack = 0x8310u; cmp = 0x8311u; pkt[0x15u] = 0u;
-    } else {
-        return 0;
-    }
+        if ((pkt[0x24u] | pkt[0x25u] | pkt[0x26u]) == 0u) { pkt[0x25u] = 0x80u; pkt[0x26u] = 0x80u; }
+    } else if (mid == 2u && len == 0x38u) { ack = 0x8306u; cmp = 0x8307u; pkt[0x15u] = 0u; }
+    else if (mid == 4u && len == 0x50u) { ack = 0x8310u; cmp = 0x8311u; pkt[0x15u] = 0u; }
+    else return 0;
     rl_r46_patch_sdf_ack_cmp(pkt, ack, cmp);
 
     *handled = 1;

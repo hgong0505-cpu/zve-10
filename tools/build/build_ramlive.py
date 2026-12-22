@@ -239,39 +239,33 @@ def verify_all(probe_out: Path, boot_out: Path, jit_out: Path) -> int:
         ("r78_2053", af_raw, 0x2B3FF74, 8, "2de9f0478246037a", r78_src, "0x2du, 0xe9u, 0xf0u, 0x47u, 0x82u, 0x46u, 0x03u, 0x7au"),
         ("r79_roll", af_raw, 0x2B3BD44, 8, "b0b582b000af0123", r79_src, "0xb0u, 0xb5u, 0x82u, 0xb0u, 0x00u, 0xafu, 0x01u, 0x23u"),
         ("r79_gest", ob5_raw, 0x0208790, 8, "2de9f0478eb004af", r79_src, "0x2du, 0xe9u, 0xf0u, 0x47u, 0x8eu, 0xb0u, 0x04u, 0xafu"),
+        ("r83_aelk", af_raw, 0x2B53848, 8, "f0b587b004460925", (SRC / "astra_ramlive_r83_assist.h").read_text(encoding="utf-8"), "0xf0u, 0xb5u, 0x87u, 0xb0u, 0x04u, 0x46u, 0x09u, 0x25u"),
+        ("r83_awbl", af_raw, 0x2B538A0, 8, "f0b587b004460925", (SRC / "astra_ramlive_r83_assist.h").read_text(encoding="utf-8"), "0xf0u, 0xb5u, 0x87u, 0xb0u, 0x04u, 0x46u, 0x09u, 0x25u"),
     ]
     bad_sig = [k for k, blob, off, n, hx, src, cpat in sig_specs if blob[off:off + n].hex() != hx or cpat not in src]
     rec("M06", not bad_sig, f"{len(sig_specs)} 组跨库/VDF/EE/R72 签名全一致 (异常={bad_sig})")
-
     need_b = [b"STAGE1_PROBE_OK", b"STAGE2_LOAD_OK", b"STAGE3_ENTERING_MAIN", b"STAGE9_REVERT_OK", b"RAMLIVE_MWF_PATCH", b"RAMLIVE_MS_BIND", b"RAMLIVE_LIBOBJ_RO", b"RAMLIVE_HANDOFF",
               b"RL_R24_MP5_INIT", b"RL_R25_AVBBC_INIT", b"RL_R27_BACKUP_INIT", b"RL_R28_MOVIEREC_INIT", b"RL_R29_BOOT_INIT", b"RL_R61_WIRELESS_INIT", b"RL_R62_NET_MENU_INIT", b"RL_R64_MYMENU_INIT",
               b"RL_R65_SM_REMOTE_INIT", b"RL_R70_SDCORE_INIT", b"RL_R72_START_REMOCON", b"RL_R72_NS_MAC", b"RL_R72_LUT_SCAN", b"RL_R72_HIRES_HW", b"RL_R72_MP5_VPC_CLAMP", b"RL_R40_CAL_APPLY",
               b"RL_R73_G4_OBJREMOTE_REL", b"RL_R73_REG_SYNC_CB", b"RL_R74_MINSS_INIT", b"RL_R75_TOUCH_SND_INIT", b"RL_R75_SND_INLINE", b"RL_R76_HW_MENU_INIT", b"RL_R76_DIAL_PATCH", b"RL_R76_ASSIGN_TBL",
               b"RL_R76_TP_SW_LOCK", b"RL_R76_TP_HEAL", b"RL_R77_PWRSAVE_INIT", b"RL_R77_G4_UPM_QUIESCE", b"RL_R77_VDF_PORT_HEAL", b"RL_R77_VDF_COND_HEAL", b"RL_R78_SHUTTER_INIT", b"RL_R78_SHT_HW",
-              b"RL_R79_WAKE_ORIENT_INIT", b"RL_R79_SHUTTER_WAKE", b"RL_R79_ORIENT_RESYNC"]
-    miss_b = [x.decode() for x in need_b if x not in ib["raw"]]
-    og_left = [x.decode() for x in (b"video_opengate", b"RL_R38_VOG") if x in ib["raw"]]
+              b"RL_R79_WAKE_ORIENT_INIT", b"RL_R79_SHUTTER_WAKE", b"RL_R79_ORIENT_RESYNC", b"RL_R73_G4_UPM_REL", b"RL_UPM_OFF_CMD_CB", b"RL_R27_MPR_POWEROFF", b"RL_R80_AWB_PATCH", b"RL_R80_RAW_PATCH", b"RL_R82_FC_CFG", b"RL_R83_ASSIST_INIT", b"RL_R83_RECLOCK_ENGAGE"]
+    miss_b, og_left = [x.decode() for x in need_b if x not in ib["raw"]], [x.decode() for x in (b"video_opengate", b"RL_R38_VOG") if x in ib["raw"]]
     ok_j = b"/tmp/astra_ramlive/arm" in ij["raw"] and b"astra_ramlive_trigger" in ij["raw"]
-    rec("M07", (not miss_b) and (not og_left) and ok_j, f"R72 滤镜/超采/SSDP/校色编入且 OpenGate 已移除 (缺={miss_b}, og残留={og_left}, jit={ok_j})")
-
+    rec("M07", (not miss_b) and (not og_left) and ok_j, f"R72/R80..R83 滤镜/超采/AWB/RAW/监看/伪色/锁定编入且 OpenGate 已移除 (缺={miss_b}, og残留={og_left}, jit={ok_j})")
     tracked = [
-        SRC / "ramlive_rss_probe.c", SRC / "astra_ramlive_ops.h", SRC / "astra_ramlive_dmm.h", SRC / "astra_ramlive_dmm_units.h",
-        SRC / "astra_ramlive_handoff.h", SRC / "astra_ramlive_trace.h", SRC / "astra_ramlive_wait.h", SRC / "astra_ramlive_vdf_obs.h",
-        SRC / "astra_ramlive_mwf_rsrc.h", SRC / "astra_ramlive_r17_obs.h", SRC / "astra_ramlive_r20.h", SRC / "astra_ramlive_r21_tx.h",
-        SRC / "astra_ramlive_r22_vdf.h", SRC / "astra_ramlive_r24_mp5.h", SRC / "astra_ramlive_r24_g4rm.h", SRC / "astra_ramlive_r25_avbbc.h",
-        SRC / "astra_ramlive_r26_stillrec.h", SRC / "astra_ramlive_r27_backup.h", SRC / "astra_ramlive_r28_movierec.h", SRC / "astra_ramlive_r29_boot.h",
-        SRC / "astra_ramlive_autostart.h", SRC / "astra_ramlive_ctrl.h", SRC / "astra_ramlive_r32_fsys.h", SRC / "astra_ramlive_r35.h", SRC / "astra_ramlive_r36_batt.h",
-        SRC / "astra_ramlive_r37_ui60.h", SRC / "astra_ramlive_r37_video.h", SRC / "astra_ramlive_r72_hires_tbl.h", SRC / "astra_ramlive_r38_og.h",
-        SRC / "astra_ramlive_r38_font.h", SRC / "astra_ramlive_r38_canvas.h", SRC / "astra_ramlive_r38_ui.h", SRC / "astra_ramlive_r40_cal.h",
-        SRC / "astra_ramlive_r40_snd_data.h", SRC / "astra_ramlive_r43_sdwav.h", SRC / "astra_ramlive_r40_snd.h", SRC / "astra_ramlive_r44_pb_sht.h",
-        SRC / "astra_ramlive_r54_menu_render.h", SRC / "astra_ramlive_r60_wifi5g.h", SRC / "astra_ramlive_r60_ble_app.h",
-        SRC / "astra_ramlive_r73_remocon.h", SRC / "astra_ramlive_r74_minss.h", SRC / "astra_ramlive_r75_touch_snd.h",
-        SRC / "astra_ramlive_r76_dial.h", SRC / "astra_ramlive_r76_hw_menu.h", SRC / "astra_ramlive_r77_pwrsave.h", SRC / "astra_ramlive_r78_shutter.h", SRC / "astra_ramlive_r79_wake_orient.h",
-        SRC / "astra_ramlive_r61_wireless.h", SRC / "astra_ramlive_r62_net_menu.h", SRC / "astra_ramlive_r64_mymenu.h",
-        SRC / "astra_ramlive_r65_sm_remote.h", SRC / "astra_ramlive_r67_sm_qr.h", SRC / "astra_ramlive_r70_seed.h", SRC / "astra_ramlive_r70_sdcore.h",
-        SRC / "astra_ramlive_r72_lut_blob.h", SRC / "astra_ramlive_r72_lut_hw.h", SRC / "astra_ramlive_r72_lut.h",
-        SRC / "g4host_bridge_wifi.h", SRC / "jit_ramlive_loader.c", Path(__file__),
-        ROOT / "tools" / "build" / "gen_sd_lut_packs.py", ROOT / "tools" / "build" / "gen_default_sounds.py", ROOT / "tools" / "flash" / "ramlive_launch.py",
+        SRC / "ramlive_rss_probe.c", SRC / "astra_ramlive_ops.h", SRC / "astra_ramlive_dmm.h", SRC / "astra_ramlive_dmm_units.h", SRC / "astra_ramlive_handoff.h", SRC / "astra_ramlive_trace.h",
+        SRC / "astra_ramlive_wait.h", SRC / "astra_ramlive_vdf_obs.h", SRC / "astra_ramlive_mwf_rsrc.h", SRC / "astra_ramlive_r17_obs.h", SRC / "astra_ramlive_r20.h", SRC / "astra_ramlive_r21_tx.h",
+        SRC / "astra_ramlive_r22_vdf.h", SRC / "astra_ramlive_r24_mp5.h", SRC / "astra_ramlive_r24_g4rm.h", SRC / "astra_ramlive_r25_avbbc.h", SRC / "astra_ramlive_r26_stillrec.h", SRC / "astra_ramlive_r27_backup.h",
+        SRC / "astra_ramlive_r28_movierec.h", SRC / "astra_ramlive_r29_boot.h", SRC / "astra_ramlive_autostart.h", SRC / "astra_ramlive_ctrl.h", SRC / "astra_ramlive_r32_fsys.h", SRC / "astra_ramlive_r35.h",
+        SRC / "astra_ramlive_r36_batt.h", SRC / "astra_ramlive_r37_ui60.h", SRC / "astra_ramlive_r37_video.h", SRC / "astra_ramlive_r72_hires_tbl.h", SRC / "astra_ramlive_r38_og.h", SRC / "astra_ramlive_r38_font.h",
+        SRC / "astra_ramlive_r38_canvas.h", SRC / "astra_ramlive_r38_ui.h", SRC / "astra_ramlive_r40_cal.h", SRC / "astra_ramlive_r40_snd_data.h", SRC / "astra_ramlive_r43_sdwav.h", SRC / "astra_ramlive_r40_snd.h",
+        SRC / "astra_ramlive_r44_pb_sht.h", SRC / "astra_ramlive_r54_menu_render.h", SRC / "astra_ramlive_r60_wifi5g.h", SRC / "astra_ramlive_r60_ble_app.h", SRC / "astra_ramlive_r73_remocon.h", SRC / "astra_ramlive_r74_minss.h",
+        SRC / "astra_ramlive_r75_touch_snd.h", SRC / "astra_ramlive_r76_dial.h", SRC / "astra_ramlive_r76_hw_menu.h", SRC / "astra_ramlive_r77_pwrsave.h", SRC / "astra_ramlive_r78_shutter.h", SRC / "astra_ramlive_r79_wake_orient.h",
+        SRC / "astra_ramlive_r80_avcam_patch.h", SRC / "astra_ramlive_r82_monitor.h", SRC / "astra_ramlive_r83_assist.h", SRC / "astra_ramlive_r61_wireless.h", SRC / "astra_ramlive_r62_net_menu.h", SRC / "astra_ramlive_r64_mymenu_str.h",
+        SRC / "astra_ramlive_r64_mymenu.h", SRC / "astra_ramlive_r65_sm_remote.h", SRC / "astra_ramlive_r67_sm_qr.h", SRC / "astra_ramlive_r70_seed.h", SRC / "astra_ramlive_r70_sdcore.h", SRC / "astra_ramlive_r72_lut_blob.h",
+        SRC / "astra_ramlive_r72_lut_code.h", SRC / "astra_ramlive_r72_lut_dec.h", SRC / "astra_ramlive_r72_lut_hw.h", SRC / "astra_ramlive_r72_lut.h", SRC / "g4host_bridge_wifi.h", SRC / "jit_ramlive_loader.c",
+        Path(__file__), ROOT / "tools" / "build" / "gen_sd_lut_packs.py", ROOT / "tools" / "build" / "gen_default_sounds.py", ROOT / "tools" / "flash" / "ramlive_launch.py",
     ]
     over = [f"{p.name}({len(p.read_text(encoding='utf-8').splitlines())})" for p in tracked if p.is_file() and len(p.read_text(encoding='utf-8').splitlines()) > 300]
     missing_f = [p.name for p in tracked if not p.is_file()]

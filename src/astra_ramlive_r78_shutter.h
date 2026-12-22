@@ -1,20 +1,9 @@
 #ifndef ASTRA_RAMLIVE_R78_SHUTTER_H
 #define ASTRA_RAMLIVE_R78_SHUTTER_H
 /*
- * astra_ramlive_r78_shutter.h —— R78v3 快门/静音五项硬件联动 + 物理S2独立自定义快门音 + 16档菜单音量缩放 (<= 300 行)
- *
- * 这段代码证明什么：
- *   1. 经 Gen5 appFw.so MenuFunc/MenuItem 与 Gen4 libObj.so +0x00b15950(SetFrontEShutterModeForLiro) 反汇编实证：
- *      - 静音模式(+0x074359cc): 0=开(0x0200a024), 1=关(0x0200a00f)；
- *      - 快门类型(+0x07435a2c): 0=机械快门(0x0200a6e1), 1=电子快门(0x0200a890)；
- *      - 电子前帘快门(+0x07435a4c): 0=开(0x0200a024), 1=关(0x0200a00f)；四代 Liro 0x4099 编码器中
- *        VALUEID_FRONT_ESHUTTER_ON(0x02b4)->byte[8]=0、OFF(0x02b5)->byte[8]=1，故 EFCS=开(0)->(1,0,0)，EFCS=关(1)->(0,1,0)；
- *      - 无镜头时释放快门(+0x07435a5c): 0=允许(0x0200a84f), 1=禁止(0x0200a84b)；
- *      - 无存储卡时释放快门(+0x07435a6c): 0=允许(0x0200a84f), 1=禁止(0x0200a84b)；
- *      且 appFw+0x02b3ff74 证实 +0x0742a0f4(sid=0xc1) 为原生镜头在位 Model (0x2053 src[8]==4 -> 0 无镜头, src[8]==1 -> 1 在位)；
- *   2. 自定义快门音唯一受拓展菜单 g_rl_r40_snd_idx 控制，彻底解耦机械/电子快门与静音模式，绑定物理 S2 按下边沿零延迟直发；
- *   3. 经 appFw+0x01f3d698/+0x0195c11a(+键边界 raw==0)/+0x0195c178(-键边界 raw==15) 实证，音量设置(+0x07437a3c)
- *      raw=0..15 对应 UI 数字 15..0 (ui_vol = 15 - raw)：UI 0(raw=15) 静音，UI 1..15(raw=14..0) 单调递增重缩放 F0 槽位。
+ * astra_ramlive_r78_shutter.h —— R78v5 机械/电子快门硬件联动 + AF释放优先 + 单拍 S2 防早撤保护 + 16档音量缩放 (<= 300 行)
+ * 证明：1) 拍照取景(0x3003)下按需去重下发 0x4105/0x4099/0x40e3 + 0x3034 + 0x4081；
+ *       2) 单拍模式物理机械快门需 ~150..320ms 帘幕充电后才回 0x1007，延迟过早抬起的 S2/S1 st=0 直至 0x1007 消除 0x202e 漏拍。
  */
 #ifdef ZVE10_RAMLIVE
 
@@ -30,71 +19,79 @@
 #define RL_R78_REL_INNER_OFF   0x07431618u
 #define RL_R78_LENS_MNT_OFF    0x0742a0f4u
 #define RL_R78_VOL_SET_OFF     0x07437a3cu
-
-static uintptr_t         g_rl_r78_app_base        = 0u;
-static volatile uint32_t g_rl_r78_ready           = 0u, g_rl_r78_def_inited = 0u;
-static volatile uint32_t g_rl_r78_applied_cfg     = 0xffffffffu;
-static volatile uint32_t g_rl_r78_loaded_vol      = 0xffffffffu;
-static volatile uint32_t g_rl_r78_want_vol_reload = 0u;
-static volatile uint32_t g_rl_r78_liro_lens_mnt   = 0xffu;
-static volatile uint64_t g_rl_r78_card_chk_ms     = 0ULL;
-static volatile uint32_t g_rl_r78_card_present    = 1u;
-static volatile uint32_t g_rl_r78_blk_log_cnt     = 0u;
-static volatile uint32_t g_rl_r78_hw_log_cnt      = 0u;
-
+#define RL_R78_AF_S_PRI_OFF    0x07436488u /* model 0x538: 0=AF,1=Release,2=Balanced */
+#define RL_R78_AF_C_PRI_OFF    0x07436498u /* model 0x539: 0=AF,1=Release,2=Balanced */
+static uintptr_t         g_rl_r78_app_base = 0u;
+static volatile uint32_t g_rl_r78_ready = 0u, g_rl_r78_def_inited = 0u, g_rl_r78_af_inited = 0u, g_rl_r78_applied_cfg = 0xffffffffu;
+static volatile uint32_t g_rl_r78_hw_sent_sig = 0xffffffffu, g_rl_r78_loaded_vol = 0xffffffffu;
+static volatile uint32_t g_rl_r78_want_vol_reload = 0u, g_rl_r78_liro_lens_mnt = 0xffu, g_rl_r78_card_present = 1u;
+static volatile uint64_t g_rl_r78_card_chk_ms = 0ULL, g_rl_r78_s2_hold_ms = 0ULL;
+static volatile uint32_t g_rl_r78_def_s2 = 0u, g_rl_r78_def_s1 = 0u, g_rl_r78_hold_log_cnt = 0u;
+static volatile uint32_t g_rl_r78_blk_log_cnt = 0u, g_rl_r78_hw_log_cnt = 0u, g_rl_r78_wake_restore = 0u, g_rl_r78_shadow_valid = 0u;
+static uint32_t          g_rl_r78_shadow_vals[8] = { 1u, 0u, 0u, 1u, 0u, 4u, 1u, 1u };
+static volatile uint32_t g_rl_r40_s2_held;
 static void rl_r40_wake_worker(uint32_t do_sht, uint32_t do_vol_rel);
 static void rl_r40_fire_phys_s2_snd(void);
+static int  g5_inject_raw_infra_event(uint32_t raw_code, int32_t status, uint32_t prev_status);
+static void rl_h17_ensure_appfw_594_cb(void);
 
 static inline uint32_t rl_r78_read_u32(uint32_t off, uint32_t def_v)
-{
-    uintptr_t b = g_rl_r78_app_base;
-    return b ? *(const volatile uint32_t *)(b + off) : def_v;
-}
-
+{ uintptr_t b = g_rl_r78_app_base; return b ? *(const volatile uint32_t *)(b + off) : def_v; }
+static inline void rl_r78_write_pair(uintptr_t b, uint32_t off, uint32_t v)
+{ *(volatile uint32_t *)(b + off) = v; *(volatile uint32_t *)(b + off + 4u) = v; }
 static inline int rl_r78_models_ready(void)
 {
     if (__atomic_load_n(&g_rl_r78_ready, __ATOMIC_ACQUIRE) != 0u) return 1;
     uintptr_t b = g_rl_r78_app_base;
     return (b && *(const volatile uint32_t *)(b + RL_R78_REL_INNER_OFF) != 0u) ? 1 : 0;
 }
-
-/* 0x0105 静音模式: val==0 为开, val==1 为关 */
+/* 0x0105 静音模式(0开/1关) 与 0x0396 音量(+0x07437a3c: raw=0..15 -> UI 15..0) */
 static inline uint32_t rl_r78_is_silent_mode_on(void)
-{
-    if (!rl_r78_models_ready()) return 0u;
-    return (rl_r78_read_u32(RL_R78_SILENT_OFF, 1u) == 0u) ? 1u : 0u;
-}
-
-/* 0x0396 音量设置(+0x07437a3c): raw=0..15 对应 UI 显示 15..0 (raw=15 为 UI 0 静音, raw=0 为 UI 15 最大) */
+{ return rl_r78_models_ready() ? ((rl_r78_read_u32(RL_R78_SILENT_OFF, 1u) == 0u) ? 1u : 0u) : 0u; }
 static inline uint32_t rl_r78_get_menu_volume(void)
-{
-    if (!rl_r78_models_ready()) return 11u;
-    uint32_t raw = rl_r78_read_u32(RL_R78_VOL_SET_OFF, 4u);
-    return (raw <= 15u) ? (15u - raw) : 11u;
-}
+{ uint32_t raw = rl_r78_models_ready() ? rl_r78_read_u32(RL_R78_VOL_SET_OFF, 4u) : 4u; return (raw <= 15u) ? (15u - raw) : 11u; }
 
-/*
- * 合成四代 ZV-E10 AV-CAM 快门硬件三元组 (0x4105, 0x4099, 0x40e3):
- *   - 静音模式=开(val==0) 或 快门类型=电子(val==1) -> (2, 0, 1) 纯电子快门
- *   - 静音模式=关(val==1) 且 快门类型=机械(val==0):
- *       * 电子前帘=开(val==0) -> (1, 0, 0) 电子前帘开启 (0x4099=0: FRONT_ESHUTTER_ON) + 机械后帘
- *       * 电子前帘=关(val==1) -> (0, 1, 0) 电子前帘关闭 (0x4099=1: FRONT_ESHUTTER_OFF) 双帘机械快门
- */
+/* 默认机械快门(st2=0,efcs=0) + AF-S/AF-C 释放优先(1)，避免暗景未合焦拒拍 0x202e；用户菜单修改后经 shadow 跨 STR 保留 */
+static inline void rl_r78_ensure_defaults(void)
+{
+    uintptr_t b = g_rl_r78_app_base;
+    if (!b || __atomic_load_n(&g_rl_r78_ready, __ATOMIC_ACQUIRE) == 0u ||
+        __atomic_load_n(&g_rl_r78_def_inited, __ATOMIC_ACQUIRE) != 0u) return;
+    if (__sync_bool_compare_and_swap(&g_rl_r78_def_inited, 0u, 1u)) {
+        rl_r78_write_pair(b, RL_R78_SHT_TYPE2_OFF, 0u); rl_r78_write_pair(b, RL_R78_EFCS_OFF, 0u);
+        if (__sync_bool_compare_and_swap(&g_rl_r78_af_inited, 0u, 1u)) {
+            rl_r78_write_pair(b, RL_R78_AF_S_PRI_OFF, 1u); rl_r78_write_pair(b, RL_R78_AF_C_PRI_OFF, 1u);
+        }
+    }
+}
+static inline void rl_r78_get_af_pri(uint8_t *out_s, uint8_t *out_c)
+{
+    uintptr_t b = g_rl_r78_app_base;
+    uint32_t s = 1u, c = 1u;
+    if (b) {
+        if (__sync_bool_compare_and_swap(&g_rl_r78_af_inited, 0u, 1u)) {
+            rl_r78_write_pair(b, RL_R78_AF_S_PRI_OFF, 1u); rl_r78_write_pair(b, RL_R78_AF_C_PRI_OFF, 1u);
+            g_rl_r78_shadow_vals[6] = 1u; g_rl_r78_shadow_vals[7] = 1u;
+        } else if (__atomic_load_n(&g_rl_r78_wake_restore, __ATOMIC_ACQUIRE) != 0u && g_rl_r78_shadow_valid) {
+            s = g_rl_r78_shadow_vals[6]; c = g_rl_r78_shadow_vals[7];
+            rl_r78_write_pair(b, RL_R78_AF_S_PRI_OFF, s); rl_r78_write_pair(b, RL_R78_AF_C_PRI_OFF, c);
+        } else {
+            s = rl_r78_read_u32(RL_R78_AF_S_PRI_OFF, 1u); c = rl_r78_read_u32(RL_R78_AF_C_PRI_OFF, 1u);
+        }
+    }
+    if (out_s) *out_s = (s <= 2u) ? (uint8_t)s : 1u;
+    if (out_c) *out_c = (c <= 2u) ? (uint8_t)c : 1u;
+}
 static inline uint32_t rl_r78_get_shutter_hw_cfg(uint8_t *out_05, uint8_t *out_99, uint8_t *out_e3)
 {
-    uint8_t w05 = 1u, w99 = 0u, we3 = 0u;
+    uint8_t w05 = 0u, w99 = 0u, we3 = 0u;
     uint32_t sil = 0u;
     if (rl_r78_models_ready()) {
+        rl_r78_ensure_defaults();
         sil = rl_r78_is_silent_mode_on();
-        uint32_t st2  = rl_r78_read_u32(RL_R78_SHT_TYPE2_OFF, 0u);
-        uint32_t efcs = rl_r78_read_u32(RL_R78_EFCS_OFF, 0u);
-        if (sil != 0u || st2 == 1u) {
-            w05 = 2u; w99 = 0u; we3 = 1u;
-        } else if (efcs == 0u) {
-            w05 = 1u; w99 = 0u; we3 = 0u;
-        } else {
-            w05 = 0u; w99 = 1u; we3 = 0u;
-        }
+        uint32_t st2 = rl_r78_read_u32(RL_R78_SHT_TYPE2_OFF, 0u), efcs = rl_r78_read_u32(RL_R78_EFCS_OFF, 0u);
+        if (sil != 0u || st2 == 1u) { w05 = 2u; w99 = 0u; we3 = 1u; }
+        else                        { w05 = 0u; w99 = (efcs == 0u) ? 0u : 1u; we3 = 0u; }
     }
     if (out_05) *out_05 = w05;
     if (out_99) *out_99 = w99;
@@ -104,27 +101,35 @@ static inline uint32_t rl_r78_get_shutter_hw_cfg(uint8_t *out_05, uint8_t *out_9
 
 static inline void rl_r78_apply_shutter_hw_now(const char *why)
 {
-    uint8_t w05 = 1u, w99 = 0u, we3 = 0u;
+    uint8_t w05 = 0u, w99 = 0u, we3 = 0u;
     uint32_t pack = rl_r78_get_shutter_hw_cfg(&w05, &w99, &we3);
     __atomic_store_n(&g_rl_r23_silent_mode, (uint32_t)we3, __ATOMIC_RELEASE);
     __atomic_store_n(&g_rl_r78_applied_cfg, pack, __ATOMIC_RELEASE);
     if (!g_rl_r44_send_disp9) return;
-    if (we3 != 0u) {
-        rl_r44_send_one_disp9(0x4099u, 0u);
-        rl_r44_send_one_disp9(0x4105u, w05);
-        rl_r44_send_one_disp9(0x40e3u, 1u);
-    } else {
-        rl_r44_send_one_disp9(0x40e3u, 0u);
-        rl_r44_send_one_disp9(0x4105u, w05);
-        rl_r44_send_one_disp9(0x4099u, w99);
+    uint32_t lv = __atomic_load_n(&g_rl_r78_still_lv, __ATOMIC_ACQUIRE) ? 1u : 0u;
+    uint8_t want_cur = (we3 == 0u) ? w99 : 0u;
+    uint32_t sig = ((pack & 0x00ffffffu) << 4) | (lv << 2) | (want_cur & 3u);
+    if (__atomic_load_n(&g_rl_r78_hw_sent_sig, __ATOMIC_ACQUIRE) == sig &&
+        (!lv || __atomic_load_n(&g_rl_r78_lv_curtain, __ATOMIC_ACQUIRE) == (uint32_t)want_cur)) return;
+    if (we3 != 0u) { rl_r44_send_one_disp9(0x4099u, 0u); rl_r44_send_one_disp9(0x4105u, w05); rl_r44_send_one_disp9(0x40e3u, 1u); }
+    else           { rl_r44_send_one_disp9(0x40e3u, 0u); rl_r44_send_one_disp9(0x4105u, w05); rl_r44_send_one_disp9(0x4099u, w99); }
+    uint32_t sent_3034 = 0u, sent_4081 = 0u;
+    if (lv != 0u) {
+        if (__atomic_load_n(&g_rl_r78_lv_curtain, __ATOMIC_ACQUIRE) != (uint32_t)want_cur) {
+            (void)rl_r44_send_lv_3034(want_cur);
+            __atomic_store_n(&g_rl_r78_lv_curtain, (uint32_t)want_cur, __ATOMIC_RELEASE);
+            sent_3034 = 1u;
+        }
+        (void)rl_r44_send_commit_4081();
+        sent_4081 = 1u;
     }
+    __atomic_store_n(&g_rl_r78_hw_sent_sig, sig, __ATOMIC_RELEASE);
     uint32_t n = __sync_add_and_fetch(&g_rl_r78_hw_log_cnt, 1u);
     if (n <= 64u) {
-        logf_("RL_R78_SHT_HW #%u [%s]: sil_on=%u st2=%u efcs_raw=%u -> (05=%u,99=%u,e3=%u)",
+        logf_("RL_R78_SHT_HW #%u [%s]: sil_on=%u st2=%u efcs_raw=%u -> (05=%u,99=%u,e3=%u) lv=%u c3034=%u c4081=%u",
               n, why ? why : "?", rl_r78_is_silent_mode_on(),
-              rl_r78_read_u32(RL_R78_SHT_TYPE2_OFF, 0u),
-              rl_r78_read_u32(RL_R78_EFCS_OFF, 0u),
-              (unsigned)w05, (unsigned)w99, (unsigned)we3);
+              rl_r78_read_u32(RL_R78_SHT_TYPE2_OFF, 0u), rl_r78_read_u32(RL_R78_EFCS_OFF, 0u),
+              (unsigned)w05, (unsigned)w99, (unsigned)we3, lv, sent_3034, sent_4081);
     }
 }
 
@@ -167,45 +172,6 @@ static inline int rl_r78_check_release_block(int force_probe)
     return 0;
 }
 
-static inline void rl_r78_scale_f0_inplace(uint8_t *buf, size_t nbytes, uint32_t *out_vol)
-{
-    static const uint16_t k_vol_q10[16] = {
-        0u, 24u, 44u, 72u, 108u, 156u, 216u, 292u,
-        384u, 492u, 616u, 752u, 888u, 1024u, 1180u, 1360u
-    };
-    uint32_t vol = rl_r78_get_menu_volume();
-    if (out_vol) *out_vol = vol;
-    if (!buf || nbytes < 32u) return;
-    uint32_t g_q10 = k_vol_q10[vol & 15u];
-    if (g_q10 == 0u) { memset(buf, 0, nbytes); return; }
-    if (g_q10 == 1024u) return;
-    size_t blks = nbytes >> 5;
-    for (size_t b = 0u; b < blks; ++b) {
-        uint8_t *p = buf + (b << 5);
-        uint8_t sh = p[0];
-        if (sh > 7u) { memset(p, 0, 32u); continue; }
-        int32_t smp[31], max_a = 0;
-        for (unsigned k = 0u; k < 31u; ++k) {
-            int32_t s = ((int32_t)(int8_t)p[1u + k]) << sh;
-            s = (s * (int32_t)g_q10 + 512) >> 10;
-            if (s > 16128) s = 16128;
-            else if (s < -16256) s = -16256;
-            smp[k] = s;
-            int32_t a = (s < 0) ? -s : s;
-            if (a > max_a) max_a = a;
-        }
-        if (max_a == 0) { memset(p, 0, 32u); continue; }
-        uint8_t nsh = 0u;
-        while (nsh < 7u && ((max_a + ((1 << nsh) >> 1)) >> nsh) > 127) ++nsh;
-        p[0] = nsh;
-        int32_t half = nsh ? (1 << (nsh - 1u)) : 0;
-        for (unsigned k = 0u; k < 31u; ++k) {
-            int32_t v = smp[k], q = (v >= 0) ? ((v + half) >> nsh) : -(((-v) + half) >> nsh);
-            p[1u + k] = (uint8_t)(int8_t)(q < -128 ? -128 : (q > 127 ? 127 : q));
-        }
-    }
-}
-
 /* 物理快门全按 S2 按下边沿处理：永远返回 0 透传按键给 appFw，仅在非息屏/非菜单休眠且允许释放时触发自定义快门音 */
 static volatile uint32_t g_rl_r77_panel_sleeping;
 static volatile uint32_t g_rl_r79_menu_ps_active;
@@ -241,27 +207,76 @@ static inline void rl_r78_sync_rel_wolens_inner(void)
     if (pi[0] != wi) { pi[0] = wi; pi[1] = wi; }
 }
 
+static inline void rl_r78_flush_s2_hold(const char *why)
+{
+    __atomic_store_n(&g_rl_r78_s2_hold_ms, 0ULL, __ATOMIC_RELEASE);
+    uint32_t ds2 = __atomic_exchange_n(&g_rl_r78_def_s2, 0u, __ATOMIC_ACQ_REL);
+    uint32_t ds1 = __atomic_exchange_n(&g_rl_r78_def_s1, 0u, __ATOMIC_ACQ_REL);
+    if (!ds2 && !ds1) return;
+    if (ds2) { __atomic_store_n(&g_rl_r40_s2_held, 0u, __ATOMIC_RELEASE); (void)g5_inject_raw_infra_event(0x00a7u, 0, 1u); }
+    if (ds1) (void)g5_inject_raw_infra_event(0x01f1u, 0, 1u);
+    if (__sync_add_and_fetch(&g_rl_r78_hold_log_cnt, 1u) <= 48u)
+        logf_("RL_R78_S2_HOLD_FLUSH [%s]: ds2=%u ds1=%u", why ? why : "?", ds2, ds1);
+}
+
+static inline void rl_r78_on_tx_4044(void)
+{
+    uint32_t dm = __atomic_load_n(&g_rl_r23_drive_mode, __ATOMIC_ACQUIRE);
+    if ((dm == 0u || dm == 1u || dm == 0xffu) && __atomic_load_n(&g_rl_r78_still_lv, __ATOMIC_ACQUIRE) != 0u)
+        __atomic_store_n(&g_rl_r78_s2_hold_ms, g5_msec_now() + 950ULL, __ATOMIC_RELEASE);
+}
+static inline void rl_r78_on_liro_cap_ev(uint16_t cmd) { rl_r78_flush_s2_hold((cmd == 0x1007u) ? "liro_1007" : "liro_end"); }
+static inline int rl_r78_filter_s1_s2_ev(uint32_t code, int32_t st, int in_menu)
+{
+    if (code != 0x00a7u && code != 0x01f1u) return 0;
+    uint64_t now = g5_msec_now(), until = __atomic_load_n(&g_rl_r78_s2_hold_ms, __ATOMIC_ACQUIRE);
+    if (st != 0) {
+        if (__atomic_load_n(&g_rl_r78_def_s2, __ATOMIC_ACQUIRE) || __atomic_load_n(&g_rl_r78_def_s1, __ATOMIC_ACQUIRE))
+            rl_r78_flush_s2_hold("repress");
+        uint32_t dm = __atomic_load_n(&g_rl_r23_drive_mode, __ATOMIC_ACQUIRE);
+        if (code == 0x00a7u && !in_menu && (dm == 0u || dm == 1u || dm == 0xffu) &&
+            __atomic_load_n(&g_rl_r78_still_lv, __ATOMIC_ACQUIRE) != 0u && rl_r78_check_release_block(0) == 0)
+            __atomic_store_n(&g_rl_r78_s2_hold_ms, now + 350ULL, __ATOMIC_RELEASE);
+        return 0;
+    }
+    if (until != 0ULL && now < until) { __atomic_store_n((code == 0x00a7u) ? &g_rl_r78_def_s2 : &g_rl_r78_def_s1, 1u, __ATOMIC_RELEASE); return 1; }
+    if (until != 0ULL) rl_r78_flush_s2_hold("rel_exp");
+    return 0;
+}
+
+static inline void rl_r78_on_str_wake(void)
+{
+    rl_r78_flush_s2_hold("str_wake");
+    __atomic_store_n(&g_rl_r78_still_lv, 0u, __ATOMIC_RELEASE); __atomic_store_n(&g_rl_r78_lv_curtain, 0xffu, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_rl_r78_applied_cfg, 0xffffffffu, __ATOMIC_RELEASE); __atomic_store_n(&g_rl_r78_hw_sent_sig, 0xffffffffu, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_rl_r78_wake_restore, 1u, __ATOMIC_RELEASE);
+}
+
 static inline void rl_r78_poll_tick(uint32_t done_cnt, uint32_t scr)
 {
-    (void)scr;
+    uint64_t hold_u = __atomic_load_n(&g_rl_r78_s2_hold_ms, __ATOMIC_ACQUIRE);
+    if (hold_u != 0ULL && g5_msec_now() >= hold_u) rl_r78_flush_s2_hold("poll_tmo");
     uintptr_t b = g_rl_r78_app_base;
     if (done_cnt < 10u || !b) return;
-    if (__atomic_load_n(&g_rl_r78_ready, __ATOMIC_ACQUIRE) == 0u)
-        __atomic_store_n(&g_rl_r78_ready, 1u, __ATOMIC_RELEASE);
-    if (__atomic_load_n(&g_rl_r78_def_inited, __ATOMIC_ACQUIRE) == 0u &&
-        __sync_bool_compare_and_swap(&g_rl_r78_def_inited, 0u, 1u)) {
-        *(volatile uint32_t *)(b + RL_R78_SHT_TYPE2_OFF)      = 0u;
-        *(volatile uint32_t *)(b + RL_R78_SHT_TYPE2_OFF + 4u) = 0u;
-        *(volatile uint32_t *)(b + RL_R78_EFCS_OFF)           = 0u;
-        *(volatile uint32_t *)(b + RL_R78_EFCS_OFF + 4u)      = 0u;
+    static const uint32_t k_offs[8] = { RL_R78_SILENT_OFF, RL_R78_SHT_TYPE2_OFF, RL_R78_EFCS_OFF, RL_R78_REL_WOLENS_OFF,
+                                        RL_R78_REL_WOCARD_OFF, RL_R78_VOL_SET_OFF, RL_R78_AF_S_PRI_OFF, RL_R78_AF_C_PRI_OFF };
+    if (__atomic_load_n(&g_rl_r78_ready, __ATOMIC_ACQUIRE) == 0u) __atomic_store_n(&g_rl_r78_ready, 1u, __ATOMIC_RELEASE);
+    rl_r78_ensure_defaults();
+    if (scr != 0x2bbu && scr != 0x2bcu && scr != 0x3f6u && scr != 0xffffffffu) {
+        rl_h17_ensure_appfw_594_cb();
+        if (__atomic_exchange_n(&g_rl_r78_wake_restore, 0u, __ATOMIC_ACQ_REL) != 0u && g_rl_r78_shadow_valid) {
+            for (unsigned i = 0u; i < 8u; ++i) rl_r78_write_pair(b, k_offs[i], g_rl_r78_shadow_vals[i]);
+            __atomic_store_n(&g_rl_r78_applied_cfg, 0xffffffffu, __ATOMIC_RELEASE);
+            __atomic_store_n(&g_rl_r78_hw_sent_sig, 0xffffffffu, __ATOMIC_RELEASE);
+        } else {
+            for (unsigned i = 0u; i < 8u; ++i) g_rl_r78_shadow_vals[i] = *(const volatile uint32_t *)(b + k_offs[i]);
+            g_rl_r78_shadow_valid = 1u;
+        }
     }
     rl_r78_sync_rel_wolens_inner();
-    uint32_t cfg = rl_r78_get_shutter_hw_cfg(NULL, NULL, NULL);
-    if (cfg != __atomic_load_n(&g_rl_r78_applied_cfg, __ATOMIC_ACQUIRE)) rl_r40_wake_worker(1u, 0u);
-    uint32_t vol = rl_r78_get_menu_volume();
-    uint32_t lvol = __atomic_load_n(&g_rl_r78_loaded_vol, __ATOMIC_ACQUIRE);
-    if (lvol != 0xffffffffu && vol != lvol &&
-        __atomic_load_n(&g_rl_r78_want_vol_reload, __ATOMIC_ACQUIRE) == 0u) rl_r40_wake_worker(0u, 1u);
+    if (rl_r78_get_shutter_hw_cfg(NULL, NULL, NULL) != __atomic_load_n(&g_rl_r78_applied_cfg, __ATOMIC_ACQUIRE)) rl_r40_wake_worker(1u, 0u);
+    uint32_t vol = rl_r78_get_menu_volume(), lvol = __atomic_load_n(&g_rl_r78_loaded_vol, __ATOMIC_ACQUIRE);
+    if (lvol != 0xffffffffu && vol != lvol && __atomic_load_n(&g_rl_r78_want_vol_reload, __ATOMIC_ACQUIRE) == 0u) rl_r40_wake_worker(0u, 1u);
 }
 
 static inline void rl_r78_install_shutter(uintptr_t app_base)
@@ -270,8 +285,8 @@ static inline void rl_r78_install_shutter(uintptr_t app_base)
     static const uint8_t s_2053[8] = { 0x2du, 0xe9u, 0xf0u, 0x47u, 0x82u, 0x46u, 0x03u, 0x7au };
     int sig_ok = (memcmp((const void *)(app_base + 0x02b3ff74u), s_2053, 8u) == 0) ? 1 : 0;
     g_rl_r78_app_base = app_base;
-    logf_("RL_R78_SHUTTER_INIT: r78v3 sig2053=%d lens_mnt=+0x%x rel_inner=+0x%x",
-          sig_ok, RL_R78_LENS_MNT_OFF, RL_R78_REL_INNER_OFF);
+    logf_("RL_R78_SHUTTER_INIT: r78v5 sig2053=%d lens=+0x%x rel=+0x%x af=(+0x%x,+0x%x)",
+          sig_ok, RL_R78_LENS_MNT_OFF, RL_R78_REL_INNER_OFF, RL_R78_AF_S_PRI_OFF, RL_R78_AF_C_PRI_OFF);
 }
 
 #endif /* ZVE10_RAMLIVE */

@@ -26,7 +26,14 @@ if str(ROOT / "tools" / "flash") not in sys.path:
     sys.path.insert(0, str(ROOT / "tools" / "flash"))
 
 from ext2_read import Ext2Reader  # noqa: E402
-from usb_backup_jiritsu import verify_ext2_sb_bitmaps  # noqa: E402
+from usb_backup_jiritsu import classify_wbi_head, verify_ext2_sb_bitmaps  # noqa: E402
+
+
+def compute_wbi_device_id(head4k: bytes) -> str:
+    """基于不可变分区 nflasha5 计算金库 ID：WBI1 保持首 512B 指纹，WBI_DROPPED 取首 4KB 快照流指纹。"""
+    if head4k[:4] == b"WBI1":
+        return hashlib.sha256(head4k[:512]).hexdigest()[:12]
+    return hashlib.sha256(head4k[:4096]).hexdigest()[:12]
 
 PART_A15_BYTES = 314_572_800
 PART_A5_BYTES = 62_914_560
@@ -165,8 +172,9 @@ def verify_factory_baseline(
     if not a5_path.is_file() or a5_path.stat().st_size != PART_A5_BYTES:
         raise ValueError(f"G-WBI 拒绝: {a5_path} 不存在或大小非 {PART_A5_BYTES:,} B")
     a5_raw = a5_path.read_bytes()
-    if a5_raw[:4] != b"WBI1":
-        raise ValueError(f"G-WBI 拒绝: {a5_path.name} 首 4 字节非 WBI1 ({a5_raw[:4]!r})")
+    ok_wbi, wbi_mode = classify_wbi_head(a5_raw[:4096])
+    if not ok_wbi:
+        raise ValueError(f"G-WBI 拒绝: {a5_path.name} 头部非合法 WBI1 或 WBI_DROPPED ({wbi_mode})")
 
     ok_bmp, msg_bmp = verify_ext2_sb_bitmaps(a15_path)
     if not ok_bmp:
@@ -214,12 +222,13 @@ def verify_factory_baseline(
 
         return {
             "ext2_summary": msg_bmp,
+            "wbi_mode": wbi_mode,
             "v4_ino": v4_ino,
             "v4_orig_size": len(v4_raw),
             "v4_orig_sha256": hashlib.sha256(v4_raw).hexdigest(),
             "im_sha256": hashlib.sha256(fcache["/bin/im.elf"]).hexdigest(),
             "libobj_sha256": hashlib.sha256(fcache["/lib/libObj.so"]).hexdigest(),
-            "wbi_device_id": hashlib.sha256(a5_raw[:512]).hexdigest()[:12],
+            "wbi_device_id": compute_wbi_device_id(a5_raw[:4096]),
         }
     finally:
         r.close()

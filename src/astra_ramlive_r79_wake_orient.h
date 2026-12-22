@@ -2,13 +2,9 @@
 #define ASTRA_RAMLIVE_R79_WAKE_ORIENT_H
 
 /*
- * astra_ramlive_r79_wake_orient.h —— R79 五代菜单休眠快门唤醒与自动竖屏跨代归一化/失步自愈模块
- * 这段代码证明什么：
- *   1. 五代实时取景稳态下 scr 常为 0x0，仅能凭 g_rl_r77_panel_sleeping 与 movie_menu 节电标志 g_rl_r79_menu_ps_active
- *      判定休眠态，避免误吞取景态 S1(0x01f1) 半按对焦与 S2(0x00a7) 全按拍照；休眠期仍向 0x00924579 投递 20B 唤醒包并防盲拍。
- *   2. 反汇编 appFw.so (+0x007a6698/+0x007a66bc) 与真机 [RL00000086-157] 实证：实时取景自动竖屏读 ex_info&0xf，拍照 EXIF
- *      CameraOrientation 读 status&0xf，且转回横屏时 status=0x00060001 为新象限 1、ex_info=0x10006 为旧象限 6；
- *      必须优先剥离 status 低 4 位象限 {1,3,6,8} 并同步双写 status 与 ex_info，叠加初值重试与失步重注入根治横竖方向。
+ * astra_ramlive_r79_wake_orient.h —— R79 五代菜单休眠快门唤醒、单拍 S2 防早撤接入与自动竖屏跨代归一化模块
+ * 证明：1) 仅凭 g_rl_r77_panel_sleeping 与 g_rl_r79_menu_ps_active 判定休眠态，向 0x00924579 投递唤醒包并防盲拍；
+ *       2) 将 0x13000001 status 低 4 位象限 {1,3,6,8} 同步双写至 status(EXIF) 与 ex_info(竖屏UI)。
  */
 #ifdef ZVE10_RAMLIVE
 #include <stdint.h>
@@ -50,6 +46,7 @@ static void rl_r79_ensure_syms(void) {
 }
 
 static inline int rl_r79_is_sleeping(void) {
+    if (__atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED) == 0x2bcu) return 0; /* H20: 关机屏严禁触发快门唤醒 */
     return (__atomic_load_n(&g_rl_r77_panel_sleeping, __ATOMIC_ACQUIRE) != 0u ||
             __atomic_load_n(&g_rl_r77_panel_dimmed,   __ATOMIC_ACQUIRE) != 0u ||
             __atomic_load_n(&g_rl_r79_menu_ps_active, __ATOMIC_ACQUIRE) != 0u) ? 1 : 0;
@@ -162,7 +159,8 @@ static inline int rl_r79_filter_infra_ev(g5_infra_input_ev_t *ev)
         __atomic_store_n(&g_rl_r40_s2_held, 0u, __ATOMIC_RELEASE);
         return 1;
     }
-    return 0;
+    uint32_t scr_cur = __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED);
+    return rl_r78_filter_s1_s2_ev(code, ev->status, rl_r35_is_menu_scr(scr_cur));
 }
 
 static void rl_r79_hook_start_menu_ps(void *self) {

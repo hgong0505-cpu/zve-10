@@ -2,7 +2,7 @@
 """
 这段代码证明什么：
   提供 ZV-E10 零改 /usr、零写 /setting、零碰 WBI1 的纯内存态热切主机控制器：
-  1. self-test: 离线核验 appFwBoot_ramlive.so / libJit_ramlive.so / libJit_exec.so / 3 组 .zplook 滤镜包完整且 PT_DYNAMIC 可写；
+  1. self-test: 离线核验 appFwBoot_ramlive.so / libJit_ramlive.so / libJit_exec.so / 4 组 100 款 .zplook 滤镜包完整且 PT_DYNAMIC 可写；
   2. stage-booter: 仅推送 appFwBoot_ramlive.so 到 /log/astra_g5/lib/ 并做全文件 SHA-256 回读核验；
   3. trigger <1|2|3|revert>: 预置 /tmp/astra_ramlive/luts/*.zplook 纯内存滤镜包（自动播种 SD 卡 B:/ASTRA/luts/），
      写 /tmp/astra_ramlive/stage 与一次性 arm 令牌，触发 libJit_ramlive.so 后还原 libJit_exec.so 并轮询状态；
@@ -28,7 +28,7 @@ JIT_RAMLIVE = (PAYLOAD / "libJit_ramlive.so") if (PAYLOAD / "libJit_ramlive.so")
 JIT_EXEC = (PAYLOAD / "libJit_exec.so") if (PAYLOAD / "libJit_exec.so").is_file() else (_PB / "libJit_exec.so")
 LUT_DIR_LOCAL = PAYLOAD / "luts"
 LUT_DIR_REMOTE = f"{G5_ROOT}/luts"
-LUT_PACKS = ("01_default_56.zplook", "02_fuji_12.zplook", "03_arri_10.zplook")
+LUT_PACKS = ("01_default_67.zplook", "02_fuji_12.zplook", "03_arri_10.zplook", "04_vlog_alchemy_11.zplook")
 SND_DIR_LOCAL = ensure_open_fallback_sounds()
 SND_DIR_REMOTE = f"{G5_ROOT}/sounds"
 SND_PACKS = ("01_suha.wav", "02_burst.wav")
@@ -85,7 +85,7 @@ def cmd_self_test() -> int:
         print(f"  [FAIL] RML05: 缺失滤镜包 {miss_luts}")
     else:
         tot_b = sum((LUT_DIR_LOCAL / fn).stat().st_size for fn in LUT_PACKS)
-        print(f"  [OK] RML05: 3 组 78 款 .zplook 滤镜包就绪 ({tot_b:,} B)")
+        print(f"  [OK] RML05: 4 组 100 款 .zplook V1/V2 滤镜包就绪 ({tot_b:,} B)")
 
     miss_snds = [fn for fn in SND_PACKS if not (SND_DIR_LOCAL / fn).is_file() or (SND_DIR_LOCAL / fn).read_bytes()[:4] != b"RIFF"]
     if miss_snds:
@@ -105,7 +105,10 @@ def cmd_self_test() -> int:
 def _sync_fallback_dir(local_dir: Path, remote_dir: str, files: tuple[str, ...], sd_sub: str) -> int:
     sd_out = OUT / "SD_CARD_ROOT" / "ASTRA" / sd_sub
     sd_out.mkdir(parents=True, exist_ok=True)
-    rc, cur = cam.sh(f"mkdir -p {remote_dir} && /usr/bin/openssl dgst -sha256 {remote_dir}/* 2>/dev/null || true", timeout=25)
+    if sd_sub == "luts" and (sd_out / "01_default_56.zplook").exists():
+        (sd_out / "01_default_56.zplook").unlink()
+    clean_cmd = f"rm -f {remote_dir}/01_default_56.zplook; " if sd_sub == "luts" else ""
+    rc, cur = cam.sh(f"mkdir -p {remote_dir} && {clean_cmd}/usr/bin/openssl dgst -sha256 {remote_dir}/* 2>/dev/null || true", timeout=25)
     have = (cur if rc == 0 else "").lower()
     for fn in files:
         lp = local_dir / fn
@@ -168,7 +171,7 @@ def cmd_status() -> int:
         f"echo ===MOUNTS_APP===; grep -E 'share/app|appFwBoot' /proc/157/maps /proc/mounts 2>&1; "
         f"echo ===IM_MEM===; grep -E 'VmSize|VmRSS|Threads' /proc/157/status 2>&1; "
         f"echo ===LOG_FALLBACK===; ls -la {LUT_DIR_REMOTE} {SND_DIR_REMOTE} 2>&1; "
-        f"echo ===RAMLIVE_LOG===; grep -E '====|STAGE|RL_R38_UI_READY|RL_R40_SND_SCAN|RL_R58_SND_LOAD|RL_R6[1-9]|RL_R7[0-9]|CRASH' {RAMLIVE_DIR}/ramlive.log /log/astra/ramlive.crash.log 2>/dev/null | sed -n '1,180p'",
+        f"echo ===RAMLIVE_LOG===; grep -E '====|STAGE|RL_R38_UI_READY|RL_R40_SND_SCAN|RL_R58_SND_LOAD|RL_R6[1-9]|RL_R7[0-9]|RL_R8[0-9]|CRASH' {RAMLIVE_DIR}/ramlive.log /log/astra/ramlive.crash.log 2>/dev/null | sed -n '1,180p'",
         timeout=25,
     )
     print(out)
@@ -227,7 +230,7 @@ def cmd_trigger(stage_name: str, confirm: bool, seed_sd: bool = False) -> int:
         if stage_num >= 3:
             rc, st_out = cam.sh(
                 f"cat {RAMLIVE_DIR}/status 2>/dev/null || echo PENDING; echo ===STAGE3_LOG===; "
-                f"grep -E '====|STAGE|RL_R40_SND_SCAN|RL_R70_SDCORE|RL_R72_LUT_SCAN|RL_R77_PANEL_OUT|CRASH' {RAMLIVE_DIR}/ramlive.log 2>/dev/null | sed -n '1,120p'",
+                f"grep -E '====|STAGE|RL_R40_SND_SCAN|RL_R70_SDCORE|RL_R72_LUT_SCAN|RL_R77_PANEL_OUT|RL_R8[0-9]|CRASH' {RAMLIVE_DIR}/ramlive.log 2>/dev/null | sed -n '1,120p'",
                 timeout=20,
             )
             if rc == 0:

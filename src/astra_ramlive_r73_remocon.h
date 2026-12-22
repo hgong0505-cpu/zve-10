@@ -35,16 +35,23 @@ typedef int      (*rl_r73_sync_cb_fn_t)(void *msg, void *arg, uintptr_t a2, uint
 typedef int      (*rl_r73_ufw_bk_rd_fn_t)(uint32_t id, void *buf, int sz);
 typedef uint32_t (*rl_r73_objmsg_u32_fn_t)(const void *objmsg);
 
+static void rl_r77_clear_panel_sleeping(void);
+static void rl_r77_kick_wake_refresh(const char *why);
+static void rl_r70_arm_str_wake_sync(void);
+static volatile uint32_t g_rl_r79_menu_ps_active;
 static rl_r73_reg_sync_cb_fn_t g_rl_r73_orig_reg_sync_cb = NULL;
 static rl_r73_sync_cb_fn_t     g_rl_r73_g5_0169_cb       = NULL;
+static rl_r73_sync_cb_fn_t     g_rl_r73_g5_920168_cb     = NULL;
 static rl_r73_ufw_bk_rd_fn_t   g_rl_r73_orig_ufw_bk_rd   = NULL;
 static rl_r73_objmsg_u32_fn_t  g_rl_r73_msg_cat_fn       = NULL;
 static rl_r73_objmsg_u32_fn_t  g_rl_r73_msg_id_fn        = NULL;
 static uintptr_t               g_rl_r73_app_base         = 0u;
 static uintptr_t               g_rl_r73_ir_hooked_base   = 0u;
 static volatile int            g_rl_r73_g4_rem_released  = 0;
+static volatile uint32_t       g_rl_r73_g4_upm_rel_calls = 0u;
 static volatile uint32_t       g_rl_r73_016a_cmd_cnt     = 0u;
 static volatile uint32_t       g_rl_r73_0169_cb_cnt      = 0u;
+static volatile uint32_t       g_rl_r73_920168_cb_cnt    = 0u;
 static volatile uint32_t       g_rl_r73_1052_poll_cnt    = 0u;
 
 static inline void rl_r73_decode_objmsg(const void *msg, uint32_t *out_cat, uint32_t *out_mid)
@@ -106,6 +113,72 @@ static void rl_r73_release_g4_objremote(uintptr_t g4_obj_base)
           *(const volatile uint32_t *)(pProxy + 0x18u));
 }
 
+static void rl_r73_release_g4_upm_pwr(uintptr_t g4_obj_base)
+{
+    if (!g4_obj_base) g4_obj_base = g_libobj_base_real;
+    if (!g4_obj_base) return;
+    rl_r73_unreg_cb_fn_t unreg_fn = (rl_r73_unreg_cb_fn_t)dlsym(RTLD_DEFAULT, "osal_unreg_msg_queue_cb");
+    rl_r73_mwf_get_inst_fn_t get_inst = (rl_r73_mwf_get_inst_fn_t)dlsym(RTLD_DEFAULT, "_ZN3MWF5ObjIf11GetInstanceEPKciPPv");
+    if (!unreg_fn) return;
+    static const uint8_t sig_wrp[8] = { 0x1du, 0x4bu, 0x4fu, 0xf0u, 0xffu, 0x32u, 0xb0u, 0xb5u };
+    static const uint8_t sig_pmr[8] = { 0x20u, 0x4bu, 0x04u, 0x20u, 0xf0u, 0xb5u, 0x83u, 0xb0u };
+    uint32_t hw168 = 0u, hw220 = 0u, hp168 = 0u, hc126 = 0u, hc579 = 0u;
+    int rw168 = 0, rw220 = 0, rp168 = 0, rc126 = 0, rc579 = 0, rel_cnt = 0;
+    if (memcmp((const void *)(g4_obj_base + 0x0040b570u), sig_wrp, 8u) == 0) {
+        *(volatile int32_t *)(g4_obj_base + 0x013edf50u) = -1;
+        hw168 = __atomic_exchange_n((uint32_t *)(g4_obj_base + 0x0145be10u), 0u, __ATOMIC_ACQ_REL);
+        *(volatile uint32_t *)(g4_obj_base + 0x0145be0cu) = 0u;
+        if (hw168 != 0u) { rw168 = unreg_fn(0x00920168u, (void *)(uintptr_t)hw168); rel_cnt++; }
+        hw220 = __atomic_exchange_n((uint32_t *)(g4_obj_base + 0x0145be08u), 0u, __ATOMIC_ACQ_REL);
+        if (hw220 != 0u) { rw220 = unreg_fn(0x00924220u, (void *)(uintptr_t)hw220); rel_cnt++; }
+    }
+    if (memcmp((const void *)(g4_obj_base + 0x0044b09cu), sig_pmr, 8u) == 0) {
+        hp168 = __atomic_exchange_n((uint32_t *)(g4_obj_base + 0x0145c7f4u), 0u, __ATOMIC_ACQ_REL);
+        *(volatile uint32_t *)(g4_obj_base + 0x0145c7ecu) = 0u;
+        if (hp168 != 0u) { rp168 = unreg_fn(0x00920168u, (void *)(uintptr_t)hp168); rel_cnt++; }
+    }
+    void *pCam = NULL;
+    if (get_inst && get_inst("ObjCamera", 0, &pCam) == 0 && rl_r60_buf_ok(pCam)) {
+        hc126 = __atomic_exchange_n((uint32_t *)((uintptr_t)pCam + 0x1fcu), 0u, __ATOMIC_ACQ_REL);
+        if (hc126 != 0u) { rc126 = unreg_fn(0x00924126u, (void *)(uintptr_t)hc126); rel_cnt++; }
+        hc579 = __atomic_exchange_n((uint32_t *)((uintptr_t)pCam + 0x200u), 0u, __ATOMIC_ACQ_REL);
+        if (hc579 != 0u) { rc579 = unreg_fn(0x00924579u, (void *)(uintptr_t)hc579); rel_cnt++; }
+    }
+    uint32_t seq = __sync_add_and_fetch(&g_rl_r73_g4_upm_rel_calls, 1u);
+    if (seq == 1u || rel_cnt > 0)
+        logf_("RL_R73_G4_UPM_REL #%u: rel=%d wrp=(0x%x/%d,0x%x/%d) pmr=(0x%x/%d) cam=%p(0x%x/%d,0x%x/%d)",
+              seq, rel_cnt, hw168, rw168, hw220, rw220, hp168, rp168, pCam, hc126, rc126, hc579, rc579);
+}
+
+static int rl_r73_wrap_920168_cb(void *msg, void *arg, uintptr_t a2, uintptr_t a3)
+{
+    uint32_t m0 = 0u, m1 = 0u, m2 = 0u, m3 = 0u;
+    if (rl_r60_buf_ok(msg)) {
+        const uint32_t *u = (const uint32_t *)msg;
+        m0 = u[0]; m1 = u[1]; m2 = u[2]; m3 = u[3];
+    }
+    if (m0 == 0x00920143u) {
+        rl_r38_ui_close_clean();
+        rl_r77_clear_panel_sleeping();
+    } else if (m0 == 0x0092015au) {
+        rl_r38_ui_close_clean();
+        rl_r77_clear_panel_sleeping();
+        __atomic_store_n(&g_rl_r79_menu_ps_active, 0u, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_rl_r58_touch_wake_ms, g5_msec_now() + 6000ULL, __ATOMIC_RELEASE);
+        rl_r22_on_str_wake();
+        g4media_reset_str_wake_state();
+        rl_r78_on_str_wake();
+        __atomic_store_n(&g_rl_h17_str_wake_ms, g5_msec_now(), __ATOMIC_RELEASE);
+        rl_r70_arm_str_wake_sync();
+    }
+    uint32_t n = __sync_add_and_fetch(&g_rl_r73_920168_cb_cnt, 1u);
+    if (m0 == 0x00920143u || m0 == 0x0092015au || n <= 32u)
+        logf_("RL_UPM_OFF_CMD_CB #%u: cmd=0x%08x factor=0x%x type=0x%x reboot=0x%x", n, m0, m1, m2, m3);
+    int rc = g_rl_r73_g5_920168_cb ? g_rl_r73_g5_920168_cb(msg, arg, a2, a3) : 0;
+    if (m0 == 0x0092015au) { rl_h17_ensure_appfw_594_cb(); rl_r77_kick_wake_refresh("upm_015a_wake"); }
+    return rc;
+}
+
 static int rl_r73_wrap_0169_cb(void *msg, void *arg, uintptr_t a2, uintptr_t a3)
 {
     uint32_t cat = 0u, mid = 0u;
@@ -126,9 +199,15 @@ static int rl_r73_hook_reg_sync_cb(uint32_t qid, void **out_hdl, void *cb, void 
             g_rl_r73_g5_0169_cb = (rl_r73_sync_cb_fn_t)cb;
             use_cb = (void *)rl_r73_wrap_0169_cb;
         }
+    } else if (qid == 0x00920168u) {
+        rl_r73_release_g4_upm_pwr(g_libobj_base_real);
+        if (cb) {
+            g_rl_r73_g5_920168_cb = (rl_r73_sync_cb_fn_t)cb;
+            use_cb = (void *)rl_r73_wrap_920168_cb;
+        }
     }
     int rc = g_rl_r73_orig_reg_sync_cb ? g_rl_r73_orig_reg_sync_cb(qid, out_hdl, use_cb, arg) : -1;
-    if (qid == 0x01690472u || rc != 0) {
+    if (qid == 0x01690472u || qid == 0x00920168u || rc != 0) {
         uintptr_t cb_rva = (g_rl_r73_app_base && (uintptr_t)cb > g_rl_r73_app_base)
                            ? ((uintptr_t)cb - g_rl_r73_app_base) : (uintptr_t)cb;
         logf_("RL_R73_REG_SYNC_CB: qid=0x%08x rc=%d hdl=%p cb=+0x%lx",
