@@ -88,7 +88,10 @@
      ```
    - 阶段 1 握手成功后相机会自动重枚举为 **`054C:0336`**。若终端提示 `054C:0336` 未绑定驱动，让用户在 Zadig 下拉框选中新出现的 **`054C:0336`** 同样替换为 **`WinUSB`**，再重跑一次 `uv run python astra_usb.py doctor`。
    - *(macOS / Linux 无需 Zadig；Linux 如遇权限不足提示使用 `sudo` 或配置 `054c` udev 规则)*。
-3. **放行判据**：`doctor` 输出固件版本 `30110_06.2026060501`、`WBI1_OK=1`、`USR_MOUNT_RO=1`、`MAPS_V4_HITS=0` 且体检 `PASS`。
+3. **放行判据**：`doctor` 输出固件版本 `30110_06.2026060501`、`MAPS_V4_HITS=0`、`USR_MOUNT_RO=1` 且 `启动形态` 为以下二者之一并打印 `[OK]`：
+   - **`WBI1`**（标准原厂暖启动快照头）；或
+   - **`WBI_DROPPED | upm_bootmode=NORM`**（曾运行 5GHz 解锁 / 第三方插件 `WBI_DROP` 清零前 512 字节、但 `0x200` 起快照流完好的合法冷启动态；H16 已原生兼容，按首 4KB 计算专属 `vault_id` 如 `19a15ad4396a`，**无需也不允许写 `/dev/nflasha5` 恢复 `WBI1` 头**；`/setting/mode/preload` 仅只读提示并原样保留）。
+   - **硬停条件**：若报 `启动形态: INVALID`（如前 4KB 全零或损坏魔数）或 `WBI_DROPPED` 但 `upm_bootmode != NORM`，**必须立即停手拒绝写入**。
 
 ### Phase 3：一键原厂金库备份 + 专属 Bundle 合成 + 6 级防撕裂固化
 
@@ -145,6 +148,7 @@ uv run python astra_usb.py install --confirm
 | 首按 `C1` 先弹四代「图片配置文件」列表，再进子项才切五代 | 四代 `C1` 仍绑在旧方案的「图片配置文件」（`idx=11->51` 两步视图） | 将四代 `C1` 改绑为 **［阶段曝光中自拍定时］** 并运行 `astra_usb.py update-ramlive --c1-idx 63` |
 | 刷写中途 USB 线被碰掉或终端意外超时中断，显示 `PARTIAL_RECOVERABLE` | 6 级防撕裂事务停在中间幂等阶段（未破坏挂载态只读一致性） | 无需惊慌，重连 USB 直接**原样重跑** `uv run python astra_usb.py install --confirm`（或 `restore --confirm`）即可自动断点续跑收敛 |
 | 装了 WinUSB 后平时想用 USB 线拷照片电脑不弹盘符 | `054C:0D95` 当前绑定为 WinUSB 维护驱动而非系统大容量存储驱动 | 直接用 SD 读卡器拷片（最快）；或在 Windows 设备管理器找到该 USB 设备 → `更新驱动程序 -> 浏览我的电脑 -> 让我从列表中选取 -> USB 大容量存储设备` |
+| 报 `F02_WBI1_MAGIC:b'\x00\x00\x00\x00'` 或 `G-WBI` 拒绝，但 `upm_bootmode=NORM` 且 `nflasha5` `0x200` 起快照流完好（整区非全零） | 机身曾执行过 `WBI_DROP`（常见于 5GHz 解锁/第三方插件），且本地仓库为 H16 之前的旧版 | **严禁魔改脚本绕过门禁，也严禁向 `/dev/nflasha5` 写入或尝试恢复 `WBI1` 头**；执行 `git pull` 升级到最新 `main`（确认 `prebuilt/armv7/astra_usb_v4_tx` 为 `13,032 B`），重跑 `doctor` 看到 `启动形态: WBI_DROPPED \| upm_bootmode=NORM` 即可直接 `install --confirm`（若 `WBI_MODE=INVALID` 则立即硬停） |
 | 想在户外免电脑临时关闭五代留在原厂四代 | 现场临时需求或排查对比 | 开机后按住 **`MENU + C1`**（本轮开机锁定四代）；或在 SD 卡根目录新建空文件 **`ASTRA_OFF`**（插卡期间永久留在四代，删掉即恢复） |
 
 ---

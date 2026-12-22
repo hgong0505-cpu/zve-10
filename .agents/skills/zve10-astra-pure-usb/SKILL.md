@@ -32,7 +32,7 @@ description: >-
    ```
 2. **双 PID Zadig 驱动与连机体检**：
    - Windows 需在 Zadig（`Options -> List All Devices`）先后为 **`054C:0D95`**（大容量存储）和 **`054C:0336`**（运行一次 `doctor` 后自动重枚举出的服务模式）绑定 **`WinUSB`**。
-   - 运行 `uv run python astra_usb.py doctor`，确认 `30110_06.2026060501`、`WBI1_OK=1`、`USR_MOUNT_RO=1`、`MAPS_V4_HITS=0`。
+   - 运行 `uv run python astra_usb.py doctor`，确认 `30110_06.2026060501`、`MAPS_V4_HITS=0`，且 `启动形态` 为 `WBI1` **或** `WBI_DROPPED | upm_bootmode=NORM`（H16 原生兼容曾执行过 `WBI_DROP` 的冷启动机身，全程零写 `/dev/nflasha5`，**严禁尝试写回 `WBI1` 头或魔改脚本绕过 `F02_WBI1_MAGIC`**，旧版请先 `git pull`；若报 `INVALID` 或 `WBI_DROPPED` 非 `NORM` 则必须立即硬停）。
 3. **一键防脑裂备份 + 6 级防撕裂固化（超时设 `>= 900s`）**：
    ```powershell
    uv run python astra_usb.py install --confirm
