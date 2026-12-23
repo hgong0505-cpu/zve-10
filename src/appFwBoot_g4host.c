@@ -3126,6 +3126,7 @@ static inline void rl_r78_scale_f0_inplace(uint8_t *buf, size_t nbytes, uint32_t
 #include "astra_ramlive_r24_mp5.h"
 #include "astra_ramlive_r25_avbbc.h"
 #include "astra_ramlive_r26_stillrec.h"
+#include "astra_ramlive_h22_prefs.h"
 #include "astra_ramlive_r27_backup.h"
 #include "astra_ramlive_r28_movierec.h"
 #include "astra_ramlive_r29_boot.h"

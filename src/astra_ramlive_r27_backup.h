@@ -34,6 +34,7 @@ typedef int (*rl_r27_power_off_fn_t)(const void *in_param);
 typedef int (*rl_r27_set_enter_info_fn_t)(const void *in_param, void *rec_info);
 typedef int (*rl_r27_alloc_dmm_fn_t)(void *self, int mode_id, uint32_t *out_hdl, void *buf_tbl);
 typedef int (*rl_r27_get_datasize_fn_t)(uint32_t id);
+typedef int (*rl_r27_backup_nread_fn_t)(uint32_t id, void *buf, uint32_t sz);
 
 static volatile uint32_t       g_rl_r27_nread_multi_cnt  = 0u;
 static volatile uint32_t       g_rl_r27_mut_noop_cnt     = 0u;
@@ -52,17 +53,24 @@ static rl_r27_power_off_fn_t      g_rl_r27_orig_power_off   = NULL;
 static rl_r27_set_enter_info_fn_t g_rl_r27_orig_set_info    = NULL;
 static rl_r27_alloc_dmm_fn_t      g_rl_r27_orig_alloc_dmm   = NULL;
 static rl_r27_get_datasize_fn_t   g_rl_r27_get_datasize     = NULL;
+static rl_r27_backup_nread_fn_t   g_rl_r27_orig_nread       = NULL;
 
-static inline int rl_r27_ptr_ok(uintptr_t p)
+static inline int rl_r27_ptr_ok(uintptr_t p) { return (p >= 0x10000u && p < 0xc0000000u && (p & 3u) == 0u); }
+
+static int rl_r27_wrap_backup_nread(uint32_t id, void *buf, uint32_t sz)
 {
-    return (p >= 0x10000u && p < 0xc0000000u && (p & 3u) == 0u);
+    int handled = 0;
+    int rc = rl_h22_on_backup_nread(id, buf, sz, &handled);
+    if (handled) return rc;
+    return g_rl_r27_orig_nread ? g_rl_r27_orig_nread(id, buf, sz) : -1;
 }
 
 static int rl_r27_backup_nread_multi_deny(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3)
 {
+    rl_h22_on_nread_multi(a0, a1, a2);
     uint32_t seq = __sync_add_and_fetch(&g_rl_r27_nread_multi_cnt, 1u);
     if (seq <= 12u) {
-        logf_("RL_R27_BACKUP_NREAD_DENY #%u: a0=0x%lx a1=0x%lx a2=0x%lx a3=0x%lx -> -1 (clean g5 defaults)",
+        logf_("RL_R27_BACKUP_NREAD_DENY #%u: a0=0x%lx a1=0x%lx a2=0x%lx a3=0x%lx -> -1 (g5 defaults + h22 delta)",
               seq, (unsigned long)a0, (unsigned long)a1, (unsigned long)a2, (unsigned long)a3);
     }
     return -1;
@@ -77,6 +85,7 @@ static int rl_r27_fake_datasize(uint32_t id)
 static int rl_r27_backup_write_noop(uintptr_t subsys, uintptr_t id, uintptr_t ptr)
 {
     rl_r44_on_backup_setting_write(id, ptr);
+    rl_h22_on_backup_write(subsys, id, ptr);
     int rc = rl_r27_fake_datasize((uint32_t)id);
     uint32_t seq = __sync_add_and_fetch(&g_rl_r27_write_noop_cnt, 1u);
     if (seq <= 8u) {
@@ -88,7 +97,7 @@ static int rl_r27_backup_write_noop(uintptr_t subsys, uintptr_t id, uintptr_t pt
 
 static int rl_r27_backup_write_vsize_noop(uintptr_t subsys, uintptr_t id, uintptr_t ptr, uint32_t vsize)
 {
-    (void)ptr;
+    rl_h22_on_backup_write(subsys, id, ptr);
     int rc = (vsize > 0u && vsize < 0x100000u) ? (int)vsize : rl_r27_fake_datasize((uint32_t)id);
     uint32_t seq = __sync_add_and_fetch(&g_rl_r27_write_noop_cnt, 1u);
     if (seq <= 8u) {
@@ -114,10 +123,22 @@ static int rl_r27_backup_mut_noop(uintptr_t a0, uintptr_t a1, uintptr_t a2, uint
 {
     uint32_t seq = __sync_add_and_fetch(&g_rl_r27_mut_noop_cnt, 1u);
     if (seq <= 8u) {
-        logf_("RL_R27_BACKUP_MUT_NOOP #%u: a0=0x%lx a1=0x%lx a2=0x%lx a3=0x%lx -> 0 (RAM-only sync/reset)",
+        logf_("RL_R27_BACKUP_MUT_NOOP #%u: a0=0x%lx a1=0x%lx a2=0x%lx a3=0x%lx -> 0 (RAM-only sync)",
               seq, (unsigned long)a0, (unsigned long)a1, (unsigned long)a2, (unsigned long)a3);
     }
     return 0;
+}
+
+static int rl_r27_backup_sync_all_hook(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3)
+{
+    rl_h22_flush_now("sync_all");
+    return rl_r27_backup_mut_noop(a0, a1, a2, a3);
+}
+
+static int rl_r27_backup_reset_hook(uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3)
+{
+    rl_h22_reset_all("backup_reset");
+    return rl_r27_backup_mut_noop(a0, a1, a2, a3);
 }
 
 static int rl_r27_wrap_rec_still(const void *in_param, void *out_param)
@@ -174,6 +195,7 @@ static int rl_r27_wrap_power_on(const void *in_param)
 
 static int rl_r27_wrap_power_off(const void *in_param)
 {
+    rl_h22_flush_now("poweroff");
     uint32_t p0 = 0u, p1 = 0u, p2 = 0u;
     if (rl_r27_ptr_ok((uintptr_t)in_param)) {
         const uint32_t *ip = (const uint32_t *)in_param;
@@ -214,24 +236,20 @@ static inline void rl_r27_install_backup_and_mpr(uintptr_t app_base, uintptr_t o
     int app_cnt = 0, ob5_cnt = 0, mp5_cnt = 0, obs_cnt = 0;
 
     g_rl_r27_get_datasize = (rl_r27_get_datasize_fn_t)dlsym(RTLD_DEFAULT, "Backup_get_datasize");
+    g_rl_r27_orig_nread   = (rl_r27_backup_nread_fn_t)dlsym(RTLD_DEFAULT, "Backup_nread");
 
     if (app_base) {
+        rl_h22_init_prefs(app_base);
         hook_got_slot(app_base, 0x0377acb8u, (void *)rl_r27_backup_nread_multi_deny, "appFw GOT[Backup_nread_multi]");
+        if (g_rl_r27_orig_nread) { hook_got_slot(app_base, 0x0377b2e8u, (void *)rl_r27_wrap_backup_nread, "appFw GOT[Backup_nread]"); app_cnt++; }
         hook_got_slot(app_base, 0x0377aea0u, (void *)rl_r27_backup_write_noop,       "appFw GOT[Backup_write]");
         hook_got_slot(app_base, 0x0377b468u, (void *)rl_r27_backup_write_vsize_noop, "appFw GOT[Backup_write_vsize]");
         hook_got_slot(app_base, 0x0377b4e8u, (void *)rl_r27_backup_write_attr_noop,  "appFw GOT[Backup_write_setting_attr]");
-        app_cnt += 4;
-
-        static const uintptr_t app_sync_resets[4] = {
-            0x0377af84u, /* Backup_sync_all */
-            0x0377adbcu, /* Backup_sync_subsystem */
-            0x0377b384u, /* Backup_reset_all */
-            0x0377ae84u, /* Backup_reset_subsystem */
-        };
-        for (size_t i = 0u; i < 4u; i++) {
-            hook_got_slot(app_base, app_sync_resets[i], (void *)rl_r27_backup_mut_noop, "appFw GOT[Backup_sync_reset]");
-            app_cnt++;
-        }
+        hook_got_slot(app_base, 0x0377af84u, (void *)rl_r27_backup_sync_all_hook,    "appFw GOT[Backup_sync_all]");
+        hook_got_slot(app_base, 0x0377adbcu, (void *)rl_r27_backup_mut_noop,         "appFw GOT[Backup_sync_subsystem]");
+        hook_got_slot(app_base, 0x0377b384u, (void *)rl_r27_backup_reset_hook,       "appFw GOT[Backup_reset_all]");
+        hook_got_slot(app_base, 0x0377ae84u, (void *)rl_r27_backup_reset_hook,       "appFw GOT[Backup_reset_subsystem]");
+        app_cnt += 8;
     }
 
     if (ob5_base) {

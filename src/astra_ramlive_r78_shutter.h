@@ -29,7 +29,7 @@ static volatile uint64_t g_rl_r78_card_chk_ms = 0ULL, g_rl_r78_s2_hold_ms = 0ULL
 static volatile uint32_t g_rl_r78_def_s2 = 0u, g_rl_r78_def_s1 = 0u, g_rl_r78_hold_log_cnt = 0u;
 static volatile uint32_t g_rl_r78_blk_log_cnt = 0u, g_rl_r78_hw_log_cnt = 0u, g_rl_r78_wake_restore = 0u, g_rl_r78_shadow_valid = 0u;
 static uint32_t          g_rl_r78_shadow_vals[8] = { 1u, 0u, 0u, 1u, 0u, 4u, 1u, 1u };
-static volatile uint32_t g_rl_r40_s2_held;
+static volatile uint32_t g_rl_r40_s2_held, g_rl_h22_r78_mask;
 static void rl_r40_wake_worker(uint32_t do_sht, uint32_t do_vol_rel);
 static void rl_r40_fire_phys_s2_snd(void);
 static int  g5_inject_raw_infra_event(uint32_t raw_code, int32_t status, uint32_t prev_status);
@@ -51,16 +51,19 @@ static inline uint32_t rl_r78_is_silent_mode_on(void)
 static inline uint32_t rl_r78_get_menu_volume(void)
 { uint32_t raw = rl_r78_models_ready() ? rl_r78_read_u32(RL_R78_VOL_SET_OFF, 4u) : 4u; return (raw <= 15u) ? (15u - raw) : 11u; }
 
-/* 默认机械快门(st2=0,efcs=0) + AF-S/AF-C 释放优先(1)，避免暗景未合焦拒拍 0x202e；用户菜单修改后经 shadow 跨 STR 保留 */
+/* 默认机械快门(st2=0,efcs=0) + AF-S/AF-C 释放优先(1)，避免暗景未合焦拒拍 0x202e；若 H22 已恢复用户保存值则尊重用户 */
 static inline void rl_r78_ensure_defaults(void)
 {
     uintptr_t b = g_rl_r78_app_base;
     if (!b || __atomic_load_n(&g_rl_r78_ready, __ATOMIC_ACQUIRE) == 0u ||
         __atomic_load_n(&g_rl_r78_def_inited, __ATOMIC_ACQUIRE) != 0u) return;
     if (__sync_bool_compare_and_swap(&g_rl_r78_def_inited, 0u, 1u)) {
-        rl_r78_write_pair(b, RL_R78_SHT_TYPE2_OFF, 0u); rl_r78_write_pair(b, RL_R78_EFCS_OFF, 0u);
+        uint32_t m = __atomic_load_n(&g_rl_h22_r78_mask, __ATOMIC_ACQUIRE);
+        if ((m & 1u) == 0u) rl_r78_write_pair(b, RL_R78_SHT_TYPE2_OFF, 0u);
+        if ((m & 2u) == 0u) rl_r78_write_pair(b, RL_R78_EFCS_OFF, 0u);
         if (__sync_bool_compare_and_swap(&g_rl_r78_af_inited, 0u, 1u)) {
-            rl_r78_write_pair(b, RL_R78_AF_S_PRI_OFF, 1u); rl_r78_write_pair(b, RL_R78_AF_C_PRI_OFF, 1u);
+            if ((m & 4u) == 0u) rl_r78_write_pair(b, RL_R78_AF_S_PRI_OFF, 1u);
+            if ((m & 8u) == 0u) rl_r78_write_pair(b, RL_R78_AF_C_PRI_OFF, 1u);
         }
     }
 }
@@ -70,8 +73,11 @@ static inline void rl_r78_get_af_pri(uint8_t *out_s, uint8_t *out_c)
     uint32_t s = 1u, c = 1u;
     if (b) {
         if (__sync_bool_compare_and_swap(&g_rl_r78_af_inited, 0u, 1u)) {
-            rl_r78_write_pair(b, RL_R78_AF_S_PRI_OFF, 1u); rl_r78_write_pair(b, RL_R78_AF_C_PRI_OFF, 1u);
-            g_rl_r78_shadow_vals[6] = 1u; g_rl_r78_shadow_vals[7] = 1u;
+            uint32_t m = __atomic_load_n(&g_rl_h22_r78_mask, __ATOMIC_ACQUIRE);
+            if ((m & 4u) == 0u) rl_r78_write_pair(b, RL_R78_AF_S_PRI_OFF, 1u);
+            if ((m & 8u) == 0u) rl_r78_write_pair(b, RL_R78_AF_C_PRI_OFF, 1u);
+            s = rl_r78_read_u32(RL_R78_AF_S_PRI_OFF, 1u); c = rl_r78_read_u32(RL_R78_AF_C_PRI_OFF, 1u);
+            g_rl_r78_shadow_vals[6] = s; g_rl_r78_shadow_vals[7] = c;
         } else if (__atomic_load_n(&g_rl_r78_wake_restore, __ATOMIC_ACQUIRE) != 0u && g_rl_r78_shadow_valid) {
             s = g_rl_r78_shadow_vals[6]; c = g_rl_r78_shadow_vals[7];
             rl_r78_write_pair(b, RL_R78_AF_S_PRI_OFF, s); rl_r78_write_pair(b, RL_R78_AF_C_PRI_OFF, c);

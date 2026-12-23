@@ -101,23 +101,30 @@ static inline void rl_r75_prep_ws_touch(void *ws, uint8_t id, uint32_t scr, int 
         int af_drag = (scr == 0u && g_rl_r75_app_base &&
                        *(const volatile uint8_t *)(g_rl_r75_app_base + 0x0747f8b4u) != 0u);
         if (scr == 0x27fu || scr == 0x280u || scr == 0x281u) zone = 0u;      /* 菜单屏：高稳态防剥离 */
-        else if (scr == 0x22u || scr == 0x25u || scr == 0x70u || scr == 0x71u) zone = 1u; /* 回放单张/放大屏：高敏捏合与零延迟平移 */
+        else if (scr == 0x70u || scr == 0x71u) zone = 1u;                    /* 回放放大屏：零死区 3x 平移 + 高敏捏合 */
+        else if (scr == 0x22u || scr == 0x25u) zone = 4u;                    /* H23 回放单张屏：防单指滑屏劫持双指捏合 */
         else if (!af_drag && (tx < 56 || tx > 584 || ty < 42 || ty > 432)) zone = 2u;     /* 取景边缘状态/功能按钮栏 */
         else                                                zone = 3u;      /* 取景中央自由对焦点/滑动区 */
         if (id < 16u) g_rl_r75_touch_zone[id] = zone;
+    } else if (scr == 0x70u || scr == 0x71u) {
+        zone = 1u;
+        if (id < 16u) g_rl_r75_touch_zone[id] = 1u;
     }
     uint16_t *ga = (uint16_t *)((uintptr_t)ws + 0x20u);
     if (ga[0] >= 200u && ga[0] <= 3000u && ga[5] >= 2u && ga[5] <= 64u) {
+        int is_pb = (zone == 1u || zone == 4u);
         int need_dbl = (scr == 0x22u || scr == 0x25u || scr == 0x70u || scr == 0x71u || scr == 0x1b3u || scr == 0x1b5u);
-        uint16_t tap_wait = need_dbl ? 220u : ((zone == 3u) ? 15u : ((zone == 2u) ? 25u : 35u));
-        uint16_t slop_px  = (zone == 3u) ? 2u : ((zone == 1u) ? 3u : ((zone == 2u) ? 18u : 24u));
-        uint16_t flick_v  = (zone == 1u || zone == 3u) ? 220u : 280u;
-        uint16_t pinch_px = (zone == 1u) ? 6u : 20u;
+        uint16_t tap_wait  = need_dbl ? 220u : ((zone == 3u) ? 15u : ((zone == 2u) ? 25u : 35u));
+        uint16_t slop_px   = (zone == 3u) ? 2u : ((zone == 1u) ? 3u : ((zone == 2u || zone == 4u) ? 18u : 24u));
+        uint16_t flick_v   = (is_pb || zone == 3u) ? 220u : 280u;
+        uint16_t pinch_ang = is_pb ? 72u : 45u;
+        uint16_t pinch_px  = is_pb ? 3u : 20u;
         if (ga[0] != 800u)     ga[0] = 800u;
         if (ga[1] != tap_wait) ga[1] = tap_wait;
         if (ga[5] != slop_px)  ga[5] = slop_px;
         if (ga[6] != flick_v)  ga[6] = flick_v;
-        if (ga[9] >= 2u && ga[9] <= 128u && ga[9] != pinch_px) ga[9] = pinch_px;
+        if (ga[8] >= 15u && ga[8] <= 89u && ga[8] != pinch_ang) ga[8] = pinch_ang;
+        if (ga[9] >= 2u && ga[9] <= 128u && ga[9] != pinch_px)  ga[9] = pinch_px;
     }
 }
 
@@ -129,6 +136,7 @@ static inline int rl_r75_should_suppress_move(uint8_t id, int d2, int is_menu)
         return (d2 <= ((dt < 140ULL) ? 1024 : 576)) ? 1 : 0;
     }
     if (g_rl_r75_touch_zone[id] == 1u || g_rl_r75_touch_zone[id] == 3u) return (d2 <= 4) ? 1 : 0;
+    if (g_rl_r75_touch_zone[id] == 4u) return (d2 <= ((dt < 100ULL) ? 400 : 196)) ? 1 : 0;
     return (d2 <= ((dt < 120ULL) ? 324 : 196)) ? 1 : 0;
 }
 

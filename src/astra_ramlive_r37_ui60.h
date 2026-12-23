@@ -44,8 +44,8 @@ static void                  rl_r79_wake_fb_poll(void);
 static int rl_r37_is_native_menu_scr(void)
 {
     uint32_t scr = __atomic_load_n(&g_rl_vdf_last_scr, __ATOMIC_RELAXED);
-    return (scr == 0x27fu || scr == 0x280u || scr == 0x281u ||
-            scr == 0x2efu || scr == 0x300u || scr == 0x26cu);
+    return ((scr >= 0x26bu && scr <= 0x2bau) || (scr >= 0x2c0u && scr <= 0x2ebu) ||
+            scr == 0x2efu || (scr >= 0x2f1u && scr <= 0x301u) || scr == 0xcfu);
 }
 
 static uint32_t rl_r40_hook_check_needs_update(void *ge)

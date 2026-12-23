@@ -59,8 +59,10 @@ static void ramlive_dmm_alloc_obs_mode(const uint32_t *in_req, uint32_t *out_res
     rl_dmm_err_conv_fn_t   pConv = (rl_dmm_err_conv_fn_t)(g_appfw_base + RAMLIVE_DMM_ERR_CONV_OFF + 1u);
     const char *snd_remap = (mode == 1u && rl_cstr_ok((uintptr_t)ut))
                           ? rl_r40_remap_avsound_path((const char *)(uintptr_t)ut) : NULL;
+    /* H23: 0x0000064d 为回放 5 槽 640x480 YUV422 拖拽缓存 (0x96000 B)，严禁映射至 4KB 0x000e0b00；
+     *      改映射至四代全 64 模式 6 槽预留池 0x00060b0d (idx=0x13c, sz=0x34bc00, bk=4, flg=0x10f) */
     uint32_t eff_ut = snd_remap ? (uint32_t)(uintptr_t)snd_remap
-                                : ((ut == 0x0000064du) ? 0x000e0b00u : ut);
+                                : ((ut == 0x0000064du) ? 0x00060b0du : ut);
     if (!snd_remap) (void)ramlive_release_single_dmm_unit_if_held(eff_ut);
     int raw_rc = pCore(eff_ut, mode, out_res);
     uint32_t err = pConv(raw_rc);
@@ -69,8 +71,8 @@ static void ramlive_dmm_alloc_obs_mode(const uint32_t *in_req, uint32_t *out_res
         uint32_t hdl  = rl_ptr_ok((uintptr_t)out_res) ? out_res[1] : 0xffffu;
         uint32_t phys = rl_ptr_ok((uintptr_t)out_res) ? out_res[2] : 0u;
         uint32_t sz   = rl_ptr_ok((uintptr_t)out_res) ? out_res[3] : 0u;
-        logf_("%s #%u <- type=0x%08x hdl=0x%04x phys=0x%08x sz=0x%x rc=%d err=0x%x",
-              tag, seq, ut, hdl, phys, sz, raw_rc, err);
+        logf_("%s #%u <- type=0x%08x(eff=0x%08x) hdl=0x%04x phys=0x%08x sz=0x%x rc=%d err=0x%x",
+              tag, seq, ut, eff_ut, hdl, phys, sz, raw_rc, err);
     }
 }
 

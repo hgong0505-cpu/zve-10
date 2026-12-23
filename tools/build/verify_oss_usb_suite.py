@@ -35,7 +35,7 @@ GOLDEN_IMMUTABLES: dict[str, tuple[int, str]] = {
     "firmware/backup/nflasha15.bin": (314_572_800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
     "firmware/backup/nflasha7.bin": (8_388_608, "255061b81a88e4d1d058048a40215809aa8f13cbb02dcfbd7ffb69d776bd58af"),
     "firmware/backup/nflasha5.bin": (62_914_560, "aa584ec93b17f786e6ffbdfe732ce351a17d3219119f0c549741999eea4832e5"),
-    "build_out/appFwBoot_ramlive.so": (514_348, "f3326b8de849ba5deb5d4e3574a2699db22ab426f576318105ca4f2116190e10"),
+    "build_out/appFwBoot_ramlive.so": (523_104, "7fac3265bdb4d8b59a2e191350bd6084127328eacf4865f1063deafe86e810b2"),
 }
 EXPECT_WBI_DROPPED_A5_SHA = "2e78fd8a55186d1b28c688a96fee2a812d357bc40520408fc8cffea9389787e2"
 EXPECT_SHIM_A15_SHA = "f27687e2eb8354f0d9b845d01a814ad9a41030d6de9ac0db03868f04dcccc83f"
@@ -222,7 +222,7 @@ def check_oss06_immutables_untouched() -> None:
         p = ROOT / rel
         if not p.is_file() or p.stat().st_size != exp_sz or sha256_file(p) != exp_sha:
             bad.append(rel)
-    rec("OSS06", not bad, f"原厂黄金母盘 (nflasha15/a7/a5) 与 H21 appFwBoot_ramlive.so (514,348 B) 100% 完好未改动 (异常={bad})")
+    rec("OSS06", not bad, f"原厂黄金母盘 (nflasha15/a7/a5) 与 H22v2+H23 appFwBoot_ramlive.so (523,104 B) 100% 完好未改动 (异常={bad})")
 
 
 def check_oss07_legacy_locks_and_readme() -> None:

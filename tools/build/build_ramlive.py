@@ -249,14 +249,14 @@ def verify_all(probe_out: Path, boot_out: Path, jit_out: Path) -> int:
               b"RL_R65_SM_REMOTE_INIT", b"RL_R70_SDCORE_INIT", b"RL_R72_START_REMOCON", b"RL_R72_NS_MAC", b"RL_R72_LUT_SCAN", b"RL_R72_HIRES_HW", b"RL_R72_MP5_VPC_CLAMP", b"RL_R40_CAL_APPLY",
               b"RL_R73_G4_OBJREMOTE_REL", b"RL_R73_REG_SYNC_CB", b"RL_R74_MINSS_INIT", b"RL_R75_TOUCH_SND_INIT", b"RL_R75_SND_INLINE", b"RL_R76_HW_MENU_INIT", b"RL_R76_DIAL_PATCH", b"RL_R76_ASSIGN_TBL",
               b"RL_R76_TP_SW_LOCK", b"RL_R76_TP_HEAL", b"RL_R77_PWRSAVE_INIT", b"RL_R77_G4_UPM_QUIESCE", b"RL_R77_VDF_PORT_HEAL", b"RL_R77_VDF_COND_HEAL", b"RL_R78_SHUTTER_INIT", b"RL_R78_SHT_HW",
-              b"RL_R79_WAKE_ORIENT_INIT", b"RL_R79_SHUTTER_WAKE", b"RL_R79_ORIENT_RESYNC", b"RL_R73_G4_UPM_REL", b"RL_UPM_OFF_CMD_CB", b"RL_R27_MPR_POWEROFF", b"RL_R80_AWB_PATCH", b"RL_R80_RAW_PATCH", b"RL_R82_FC_CFG", b"RL_R83_ASSIST_INIT", b"RL_R83_RECLOCK_ENGAGE"]
+              b"RL_R79_WAKE_ORIENT_INIT", b"RL_R79_SHUTTER_WAKE", b"RL_R79_ORIENT_RESYNC", b"RL_R73_G4_UPM_REL", b"RL_UPM_OFF_CMD_CB", b"RL_R27_MPR_POWEROFF", b"RL_H22_PREFS_INIT", b"RL_R80_AWB_PATCH", b"RL_R80_RAW_PATCH", b"RL_R82_FC_CFG", b"RL_R83_ASSIST_INIT", b"RL_R83_RECLOCK_ENGAGE"]
     miss_b, og_left = [x.decode() for x in need_b if x not in ib["raw"]], [x.decode() for x in (b"video_opengate", b"RL_R38_VOG") if x in ib["raw"]]
     ok_j = b"/tmp/astra_ramlive/arm" in ij["raw"] and b"astra_ramlive_trigger" in ij["raw"]
     rec("M07", (not miss_b) and (not og_left) and ok_j, f"R72/R80..R83 滤镜/超采/AWB/RAW/监看/伪色/锁定编入且 OpenGate 已移除 (缺={miss_b}, og残留={og_left}, jit={ok_j})")
     tracked = [
         SRC / "ramlive_rss_probe.c", SRC / "astra_ramlive_ops.h", SRC / "astra_ramlive_dmm.h", SRC / "astra_ramlive_dmm_units.h", SRC / "astra_ramlive_handoff.h", SRC / "astra_ramlive_trace.h",
         SRC / "astra_ramlive_wait.h", SRC / "astra_ramlive_vdf_obs.h", SRC / "astra_ramlive_mwf_rsrc.h", SRC / "astra_ramlive_r17_obs.h", SRC / "astra_ramlive_r20.h", SRC / "astra_ramlive_r21_tx.h",
-        SRC / "astra_ramlive_r22_vdf.h", SRC / "astra_ramlive_r24_mp5.h", SRC / "astra_ramlive_r24_g4rm.h", SRC / "astra_ramlive_r25_avbbc.h", SRC / "astra_ramlive_r26_stillrec.h", SRC / "astra_ramlive_r27_backup.h",
+        SRC / "astra_ramlive_r22_vdf.h", SRC / "astra_ramlive_r24_mp5.h", SRC / "astra_ramlive_r24_g4rm.h", SRC / "astra_ramlive_r25_avbbc.h", SRC / "astra_ramlive_r26_stillrec.h", SRC / "astra_ramlive_h22_prefs.h", SRC / "astra_ramlive_r27_backup.h",
         SRC / "astra_ramlive_r28_movierec.h", SRC / "astra_ramlive_r29_boot.h", SRC / "astra_ramlive_autostart.h", SRC / "astra_ramlive_ctrl.h", SRC / "astra_ramlive_r32_fsys.h", SRC / "astra_ramlive_r35.h",
         SRC / "astra_ramlive_r36_batt.h", SRC / "astra_ramlive_r37_ui60.h", SRC / "astra_ramlive_r37_video.h", SRC / "astra_ramlive_r72_hires_tbl.h", SRC / "astra_ramlive_r38_og.h", SRC / "astra_ramlive_r38_font.h",
         SRC / "astra_ramlive_r38_canvas.h", SRC / "astra_ramlive_r38_ui.h", SRC / "astra_ramlive_r40_cal.h", SRC / "astra_ramlive_r40_snd_data.h", SRC / "astra_ramlive_r43_sdwav.h", SRC / "astra_ramlive_r40_snd.h",

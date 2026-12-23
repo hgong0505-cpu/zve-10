@@ -49,7 +49,7 @@
 
 在不改写 `/usr`、不写 `/setting`、不触碰 `WBI1` 的前提下，于四代宿主 `im.elf` 进程内完成五代 ASTRA 的热接管：
 
-- **70 项模块化源码清单**：`tools/build/build_ramlive.py` 约束全部 70 项纯内存态模块（单文件强制 `<= 300` 行）；产物 `prebuilt/armv7/appFwBoot_ramlive.so`（`514,348 B`，`sha256=f3326b8de849ba5d...`，ARMv7 Thumb-2，`e_flags=0x05000002`，`GLIBC <= 2.4`，已合入 **H10..H21** 真休眠秒醒、机械快门/EFCS 零漏拍、RAW `.ARW` 录图回放、L 点跟手与 3× 平移 / 2× 双指缩放优化，以及 **R80/R82/R83** 监看伪色与 AWB/锁定拓展）唯一导出 `astra_ramlive_trigger`。
+- **71 项模块化源码清单**：`tools/build/build_ramlive.py` 约束全部 71 项纯内存态模块（单文件强制 `<= 300` 行）；产物 `prebuilt/armv7/appFwBoot_ramlive.so`（`523,104 B`，`sha256=7fac3265bdb4d8b5...`，ARMv7 Thumb-2，`e_flags=0x05000002`，`GLIBC <= 2.4`，已合入 **H10..H23** 真休眠秒醒、机械快门/EFCS 零漏拍、RAW `.ARW` 录图回放、五代 2,886 项原生设置/语言跨拔电池增量记忆、回放双指缩放防白绿闪屏与全菜单双缓冲同步，以及 **R80/R82/R83** 监看伪色与 AWB/锁定拓展）唯一导出 `astra_ramlive_trigger`。
 - **16MB 独立工作线程栈**：安全通过 `appFw.so` 的 2,730 个 `.init_array` 全局构造函数（最大单帧 3.28 MB），避免 `im.elf` 默认小栈溢出与 32-bit VMA 耗尽；同时对 `__assert_fail` / `abort` 做非致命免疫，并对 `condition_variable::wait` 做超时兜底。
 - **零 `/setting` 写盘与配置内存影子隔离**：`r27_backup.h` 拦截五代 `Backup_nread_multi` 与全部 `Backup_write/sync/reset` GOT 槽位，五代配置只存在于内存影子，绝不污染四代 `/setting` 出厂标定（`M05` 静态扫描零 `/setting` 写入路径）。
 - **零落盘修改 `im.elf` / `libObj.so` / `viewUnified2.so`**：仅做内存内 `libMWF.so` COW 影子继承补丁与 `/log/astra_g5/share/app` 绑定挂载；四代宿主、镜头通信、触控（`0x026c`）与硬件 GLES 由 `g4_handoff_real_device` 逆序停靠四代 RM 后无缝交接。
@@ -86,7 +86,7 @@
 
 | 产物 | 路径 | 大小（Bytes） | SHA-256（前 16 位） | 说明 |
 | :--- | :--- | ---: | :--- | :--- |
-| RAM-Live 引导器 | `prebuilt/armv7/appFwBoot_ramlive.so` | 514,348 | `f3326b8de849ba5d` | `M01..M09 PASS`；含 H10..H21 修复与 R80..R83 拓展；唯一导出 `astra_ramlive_trigger` |
+| RAM-Live 引导器 | `prebuilt/armv7/appFwBoot_ramlive.so` | 523,104 | `7fac3265bdb4d8b5` | `M01..M09 PASS`；含 H10..H23（拔电池记忆/双指缩放防闪屏）与 R80..R83 拓展；唯一导出 `astra_ramlive_trigger` |
 | H8 分流垫片 | `prebuilt/armv7/viewUnified4_astra.so` | 20,040 | `3a0da95cd00803c2` | 83 导出符号；`GLIBC_2.4`；零构造函数写盘 |
 | 纯 USB 6 级事务器 | `prebuilt/armv7/astra_usb_v4_tx` | 13,032 | `88f7b2da37d8b763` | `/usr ro` 挂载态 `O_DIRECT` 正/逆向 6 级防撕裂块写入（支持 `WBI1` + `WBI_DROPPED/NORM`） |
 | `O_DIRECT` 备份器 | `prebuilt/armv7/astra_odirect_dump` | 8,884 | `54a4db46abbfccd5` | 绕过 `WBI1 Page 0` 页缓存遮蔽直读物理 NAND + 整盘 SHA-256 |
@@ -128,7 +128,7 @@ flowchart LR
 ## 全生态真机功能矩阵
 
 > [!TIP]
-> **免 Pico / 免 Zig 纯 USB 首次刷入与对称还原已正式上线（`astra_usb.py`）** —— 仅需一根普通 USB-C 数据线与标准 Python 环境即可完成本机 `O_DIRECT` 防脑裂备份、专属事务包动态合成（H16 兼容 `WBI1` 与 `WBI_DROPPED/NORM` 双基线）、6 级防撕裂固化、日常免重刷热更新与一键对称无损还原（默认 `c1_v4_idx=63` 单按 `C1` 秒进五代，并合入 **H14..H21** 真 STR 休眠秒醒、机械快门/EFCS 零漏拍、RAW `.ARW` 录图/回放、L 点对焦跟手及 3× 平移 / 2× 双指缩放优化）。
+> **免 Pico / 免 Zig 纯 USB 首次刷入与对称还原已正式上线（`astra_usb.py`）** —— 仅需一根普通 USB-C 数据线与标准 Python 环境即可完成本机 `O_DIRECT` 防脑裂备份、专属事务包动态合成（H16 兼容 `WBI1` 与 `WBI_DROPPED/NORM` 双基线）、6 级防撕裂固化、日常免重刷热更新与一键对称无损还原（默认 `c1_v4_idx=63` 单按 `C1` 秒进五代，并合入 **H14..H23** 真 STR 休眠秒醒、机械快门/EFCS 零漏拍、RAW `.ARW` 录图/回放、五代原生设置/语言跨拔电池增量记忆、L 点对焦跟手与回放双指缩放防白绿闪屏修复）。
 
 ### 跨代拍摄核心
 
@@ -139,7 +139,7 @@ flowchart LR
 | **真实机械快门 / EFCS 零漏拍（H18v6）** | 对齐 `AV-CAM` `0x4105/0x4099/0x40e3` 硬件真值与释放优先自动落位，移除 `0x4049 mask=0x8000` 解锁误吞，机械快门/电子前帘单拍与连拍零漏拍 | `r78_shutter.h`、`r21_tx.h`、`appFwBoot_g4host.c` |
 | **纯 RAW (`.ARW`) 全规格录图与高速回放（H19v2 / H20）** | 修复四代→五代 `0x1006 RawInfo` 跨代插槽错位（新拍 `.ARW` 100% 符合原厂规范）、`libmp5:dmm_alloc` 五代类型 `0x063b..0x06ff` 重映射与 `mpr_ReadStillImage` 容错回退，消除 RAW 预览卡死与 `? 无法显示。` | `r26_stillrec.h`、`r24_mp5.h`、`r44_pb_sht.h`、`wait.h` |
 | **真实 STR 休眠关机与秒醒留驻五代（H15 / H17v5 / H20 / H21）** | 释放四代 UPM 句柄根除 `1967` 断言，拨 `OFF` 真正进入 STR 断电休眠（重负载写卡 20s 握手防黑屏僵死）；再拨 `ON` 原位秒醒直留五代新菜单，完整桥接 `InfraInput/InfraTp/egl*DMP/fbrm_sus/res`，唤醒后按键、触控与 VDF 帧率零退化 | `r73_remocon.h`、`r24_g4rm.h`、`r37_ui60.h`、`wait.h`、`g4host_bridge_media.h` |
-| **拍照落盘与配置隔离** | 五代 JPG/RAW 写卡正常，`mpr::RecordStill` 与 `DmmMemInfo` 零异常，五代配置全内存影子零污染 `/setting` | `r26_stillrec.h`、`r27_backup.h` |
+| **拍照落盘与五代设置拔电池记忆（H22v2）** | 五代 JPG/RAW 写卡正常，`mpr::RecordStill` 与 `DmmMemInfo` 零异常；五代 2,886 项原生设置与语言/日期格式通过 `/log/astra_state/g5_backup.bin`（IEEE CRC32 原子落盘）跨拔电池冷启与 STR 唤醒增量恢复，严守零污染 `/setting` | `r26_stillrec.h`、`r27_backup.h`、`h22_prefs.h` |
 | **单卡录像** | 录像启停与单卡写入参数纠偏 | `r28_movierec.h`、`r30_rec.h` |
 | **AIF 音频步长转译** | Gen4 AVBBC `AudioInfo`（24 B / `0x18`）→ Gen5 `libmp5`（64 B / `0x40`）影子环转译，抑制无效 KLV | `r32_aif_shim.h` |
 | **UIPC 阻塞消除** | 旁路 `adf_set/get_mic_directivity`，消除录像启停 3–4 秒阻塞 | `r35.h` |
@@ -161,7 +161,7 @@ flowchart LR
 
 | 能力 | 真机表现 | 关键源码 / 参数 |
 | :--- | :--- | :--- |
-| **60Hz 刷新 + 防跳格 + L 点跟手 + 3× 平移 / 2× 双指缩放（H14 / H20 / H21）** | 帧门限 `9900/9901 us` + `16.67 ms` 锁相环；根治原生五代菜单方向键双缓冲跳格；L 点自由对焦 `2px` 零延迟跟手且支持边缘全屏拖拽；回放放大单指拖拽 `3×` 平移增益 + 双指捏合 `(d_curr/d_orig)^2` `2×` 对称缩放与按槽位多指隔离 | `r37_ui60.h`、`r35.h`、`r75_touch_snd.h`、`r38_ui.h`、`r54_menu_render.h` |
+| **60Hz 刷新 + 全菜单防跳格 + L 点跟手 + 双指缩放防闪屏（H14 / H20 / H21 / H23）** | 帧门限 `9900/9901 us` + `16.67 ms` 锁相环，全量原生菜单/子菜单双缓冲同步防跳格；L 点自由对焦 `2px` 零延迟跟手；回放 5 槽拖拽缓存 `0x0000064d -> 0x00060b0d (3.45 MB)` 根治白绿横条闪屏与 70 次 `err=0x5`；单张/放大分域防单指滑屏劫持、捏合角 `72°` / 死区 `3px` + `3×` 平移 / `2×` 双指缩放 | `r37_ui60.h`、`r35.h`、`r75_touch_snd.h`、`wait.h`、`r38_ui.h`、`r54_menu_render.h` |
 | **原生融合「★ 我的菜单」（Tab[0]）** | 9 项拓展能力原生融合：8 档超采、ISO AUTO 最小速度、12 组滤镜包、26 款胶片滤镜、10 档浓度/颗粒、快门音、校色、色温、恢复；独立字符串 ID `0x02ff1000..0x02ff133f` 零串字 | `r64_mymenu.h`、`r74_minss.h` |
 | **原生硬件隐藏菜单与自定义按键/拨轮恢复** | 解锁 ZV-E10 控制转盘 + 控制拨轮/我的转盘双编码器；106 项原生硬件隐藏菜单与自定键/转盘功能表（`model_id=5` 权限位同步） | `r76_hw_menu.h`、`r76_dial.h` |
 | **Wi-Fi 5GHz 双频解锁 + 蓝牙 App / 遥控器闭环** | 国行单频 NVRAM 覆盖为双频 `bcm4339_*_05.txt`（2.4G ch1..13 + 5G ch36..48/149..165）；缺失 ODL 模块零泄漏虚拟化、BLE 配对放行；修复 `0x02b1da70` SSDP 广播与 `W01` 二维码（`0x01b5 -> 0x01b4`）；释放四代 `ObjRemote` 队列 `0x01690472` 打通手机无线遥控 | `r60_wifi5g.h`、`r60_ble_app.h`、`r61_wireless.h`、`r62_net_menu.h`、`r65_sm_remote.h`、`r67_sm_qr.h`、`r73_remocon.h` |
@@ -472,7 +472,7 @@ EXPECTED = {
     "firmware/backup/nflasha15.bin": (314572800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
     "build_out/nflasha15_v4shim.bin": (314572800, "f27687e2eb8354f0d9b845d01a814ad9a41030d6de9ac0db03868f04dcccc83f"),
     "build_out/viewUnified4_astra.so": (20040, "3a0da95cd00803c2ac215759720c698d5759eb8df12dfede0e1f883d2dd0888d"),
-    "prebuilt/armv7/appFwBoot_ramlive.so": (514348, "f3326b8de849ba5deb5d4e3574a2699db22ab426f576318105ca4f2116190e10"),
+    "prebuilt/armv7/appFwBoot_ramlive.so": (523104, "7fac3265bdb4d8b59a2e191350bd6084127328eacf4865f1063deafe86e810b2"),
     "tools/flash/hardware/stage1.bin": (7636, "8573b5d1a1e18b0b71269d3f163f9fec56ecbbd9544693a5b73687968bab9f19"),
 }
 for rel, (exp_sz, exp_sha) in EXPECTED.items():

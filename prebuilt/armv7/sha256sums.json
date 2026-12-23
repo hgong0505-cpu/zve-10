@@ -4,10 +4,10 @@
   "license": "GPL-3.0 (open-source C/Thumb-2 code including GPL-3.0 upstream derivatives from nolan2628/ZVE10-Astra-Public, nolan2628/ZVE10-Plugin & dino2048/ZV-E10-Mods; 0 Sony proprietary bytes)",
   "artifacts": {
     "appFwBoot_ramlive.so": {
-      "size": 514348,
-      "sha256": "f3326b8de849ba5deb5d4e3574a2699db22ab426f576318105ca4f2116190e10",
+      "size": 523104,
+      "sha256": "7fac3265bdb4d8b59a2e191350bd6084127328eacf4865f1063deafe86e810b2",
       "source": "src/appFwBoot_g4host.c",
-      "role": "RAM-Live Gen5 host bridge & H11..H21 fbrm STR + 2x pinch zoom + Spot:L touch tracking runtime"
+      "role": "RAM-Live Gen5 host bridge & H11..H23 fbrm STR + 2x pinch zoom + drag cache fix + Spot:L touch + H22v2 prefs/lang memory & full menu double-buffer sync"
     },
     "viewUnified4_astra.so": {
       "size": 20040,

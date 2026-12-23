@@ -280,6 +280,7 @@ static void *rl_r70_worker_thread(void *arg)
             }
             rl_r70_flush_r83_logs_bg(__atomic_load_n(&g_rl_r70_killswitch, __ATOMIC_ACQUIRE));
         }
+        rl_h22_poll_flush_bg(rec_busy);
         sleep(1);
     }
     return NULL;

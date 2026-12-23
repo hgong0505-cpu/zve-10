@@ -1149,9 +1149,9 @@ h1,h2,h3,h4{letter-spacing:-.015em}
           <div class="metric-sub" data-i18n="metric.2.sub">4 包按需流式加载：67 + 12 + 10 + 11 款，单条 2604 B</div>
         </div>
         <div class="metric-card">
-          <div class="metric-value">70</div>
+          <div class="metric-value">71</div>
           <div class="metric-label" data-i18n="metric.3.label">模块 · 纯内存引导器 appFwBoot_ramlive.so</div>
-          <div class="metric-sub" data-i18n="metric.3.sub">514,348 B · ARMv7 Thumb-2 · GLIBC_2.4 · 含 H10–H21 与 R80–R83</div>
+          <div class="metric-sub" data-i18n="metric.3.sub">523,104 B · ARMv7 Thumb-2 · GLIBC_2.4 · 含 H10–H23 与 R80–R83</div>
         </div>
         <div class="metric-card">
           <div class="metric-value">0 B</div>
@@ -1453,7 +1453,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'metric.2.label': '款 · 硬件 3D LUT 胶片滤镜 + YAP 颗粒',
       'metric.2.sub': '4 包按需流式加载：67 + 12 + 10 + 11 款，单条 2604 B',
       'metric.3.label': '模块 · 纯内存引导器 appFwBoot_ramlive.so',
-      'metric.3.sub': '514,348 B · ARMv7 Thumb-2 · GLIBC_2.4 · 含 H10–H21 与 R80–R83',
+      'metric.3.sub': '523,104 B · ARMv7 Thumb-2 · GLIBC_2.4 · 含 H10–H23 与 R80–R83',
       'metric.4.label': 'WBI1 0x2C000 / /setting / libObj.so 零修改',
       'metric.4.sub': 'libObj.so 与 viewUnified2.so 保持 100% 原厂 SHA-256',
 
@@ -1591,7 +1591,7 @@ h1,h2,h3,h4{letter-spacing:-.015em}
       'metric.2.label': 'Hardware 3D LUT film looks + YAP grain',
       'metric.2.sub': '4 packs streamed on demand: 67 + 12 + 10 + 11 looks, 2604 B each',
       'metric.3.label': 'modules in pure-RAM booter appFwBoot_ramlive.so',
-      'metric.3.sub': '514,348 B · ARMv7 Thumb-2 · GLIBC_2.4 · H10–H21 & R80–R83',
+      'metric.3.sub': '523,104 B · ARMv7 Thumb-2 · GLIBC_2.4 · H10–H23 & R80–R83',
       'metric.4.label': 'Zero changes to WBI1 0x2C000 / /setting / libObj.so',
       'metric.4.sub': 'libObj.so and viewUnified2.so keep 100% stock SHA-256',
 
@@ -2017,12 +2017,12 @@ h1,h2,h3,h4{letter-spacing:-.015em}
     },
     {
       cat: 'ux',
-      title: { zh: '菜单防跳格 + L 点跟手 + 回放 3× 平移 / 2× 双指缩放（H14 / H20 / H21）', en: 'Zero Menu Skipping + Spot:L Tracking + 3× Pan / 2× Pinch Zoom (H14 / H20 / H21)' },
+      title: { zh: '全菜单防跳格 + L 点跟手 + 双指缩放防闪屏 / 拔电池记忆（H14 / H20–H23）', en: 'Full Menu Sync + Spot:L Tracking + Glitch-Free Pinch Zoom & Prefs Memory (H14 / H20–H23)' },
       desc: {
-        zh: '根治原生五代菜单方向键双缓冲跳格；L 点自由对焦降至 2px 零首帧延迟且支持边缘全屏拖拽；回放放大单指拖拽 3× 平移增益 + 双指捏合 (d_curr/d_orig)^2 2× 对称缩放灵敏度、低门限步进与按槽位多指坐标隔离。',
-        en: 'Eliminates native Gen 5 menu double-buffer frame skipping; lowers Spot:L live-view drag slop to 2 px with full-edge drag lock; adds 3× zoomed pan gain, symmetric (d_curr/d_orig)^2 2× pinch zoom sensitivity, tighter step thresholds and per-slot multi-touch isolation.'
+        zh: '全量原生菜单双缓冲同步防跳格；五代 2,886 项设置与语言经 /log/astra_state/g5_backup.bin 跨拔电池增量记忆（零写 /setting）；回放 5 槽缓存 0x0000064d -> 0x00060b0d 根治白绿横条闪屏；单张/放大分域防滑屏劫持、72° 捏合角、3px 死区 + 3× 平移 / 2× 双指缩放。',
+        en: 'Double-buffer sync across all native menus; incremental battery-pull persistence for 2,886 Gen 5 prefs & language via /log/astra_state/g5_backup.bin (zero /setting writes); remaps 5-slot playback drag cache 0x0000064d -> 0x00060b0d to eliminate white/green flash; split single/zoom touch zones with 72° pinch cone, 3 px deadzone, 3× pan & 2× pinch zoom.'
       },
-      modules: ['r37_ui60.h', 'r35.h', 'r75_touch_snd.h']
+      modules: ['r37_ui60.h', 'r35.h', 'r75_touch_snd.h', 'wait.h', 'h22_prefs.h']
     },
     {
       cat: 'ux',
@@ -2268,7 +2268,7 @@ EXPECTED = {
     "firmware/backup/nflasha15.bin": (314572800, "d9ad99548522727adf140437cc66bbac8e0111bb43eeab4440b8f9370fce4821"),
     "build_out/nflasha15_v4shim.bin": (314572800, "f27687e2eb8354f0d9b845d01a814ad9a41030d6de9ac0db03868f04dcccc83f"),
     "build_out/viewUnified4_astra.so": (20040, "3a0da95cd00803c2ac215759720c698d5759eb8df12dfede0e1f883d2dd0888d"),
-    "build_out/appFwBoot_ramlive.so": (514348, "f3326b8de849ba5deb5d4e3574a2699db22ab426f576318105ca4f2116190e10"),
+    "build_out/appFwBoot_ramlive.so": (523104, "7fac3265bdb4d8b59a2e191350bd6084127328eacf4865f1063deafe86e810b2"),
     "tools/flash/hardware/stage1.bin": (7636, "8573b5d1a1e18b0b71269d3f163f9fec56ecbbd9544693a5b73687968bab9f19"),
 }
 for rel, (exp_sz, exp_sha) in EXPECTED.items():
@@ -2953,8 +2953,8 @@ finally:
     rightTitle: { zh: '开箱即用零专有字节架构', en: 'Zero-Proprietary-Byte Out-of-the-Box Stack' },
     rightItems: [
       {
-        zh: 'prebuilt/armv7/ 已内置 8 件 GPL-3.0 开源预编译载荷（含 appFwBoot_ramlive.so，合入 H10–H21 真 STR 休眠秒醒、机械快门/EFCS 零漏拍、RAW 录图回放、L 点跟手与 3× 平移 / 2× 缩放修复，以及 R80–R83 监看伪色与 AWB 拓展）及 4 包 100 款 .zplook 滤镜（源自 ZVE10-Plugin）。',
-        en: 'prebuilt/armv7/ ships 8 GPL-3.0 open-source ARMv7 binaries (including appFwBoot_ramlive.so with H10–H21 true STR wake, mechanical shutter/EFCS, full-spec RAW playback, Spot:L tracking & 3× pan / 2× pinch zoom plus R80–R83 monitor/AWB extensions) and 4 packs / 100 .zplook looks (from ZVE10-Plugin).'
+        zh: 'prebuilt/armv7/ 已内置 8 件 GPL-3.0 开源预编译载荷（含 appFwBoot_ramlive.so，合入 H10–H23 真 STR 休眠秒醒、机械快门/EFCS 零漏拍、RAW 录图回放、五代原生设置/语言拔电池记忆、回放双指缩放防白绿闪屏与 L 点跟手修复，以及 R80–R83 监看伪色与 AWB 拓展）及 4 包 100 款 .zplook 滤镜（源自 ZVE10-Plugin）。',
+        en: 'prebuilt/armv7/ ships 8 GPL-3.0 open-source ARMv7 binaries (including appFwBoot_ramlive.so with H10–H23 true STR wake, mechanical shutter/EFCS, full-spec RAW playback, battery-pull prefs/language memory, glitch-free pinch zoom & Spot:L tracking plus R80–R83 monitor/AWB extensions) and 4 packs / 100 .zplook looks (from ZVE10-Plugin).'
       },
       {
         zh: '纯 Python import-gen5 离线转换用户合法自备的 ZV-1M2 官方固件解包目录，自动完成 SONAME / GNU Hash 符号隔离并本地合成中文字库 cn_wIcon.ttf。',

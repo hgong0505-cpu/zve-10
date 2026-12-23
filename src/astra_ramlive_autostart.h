@@ -210,7 +210,8 @@ static int rl_autostart_gate_allow(char *deny_reason, size_t reason_sz)
     if (reset_fuse || rl_autostart_sd_file_present("ASTRA_RESET")) {
         (void)rl_autostart_write_int_checked(AUTO_FAILCNT_PATH, 0);
         (void)unlink(AUTO_TRIPPED_PATH);
-        logf_("RL_AUTO_GATE: 检测到免电脑复位信号 (key_combo=%d)，已清零 fail_v2=0", reset_fuse);
+        (void)unlink(AUTO_STATE_DIR "/g5_backup.bin");
+        logf_("RL_AUTO_GATE: 检测到免电脑复位信号 (key_combo=%d)，已清零 fail_v2=0 并清空 H22 菜单记忆", reset_fuse);
     }
     if (access(AUTO_DISABLE_PATH, F_OK) == 0) {
         rl_autostart_touch_flag(RAMLIVE_STAY_G4_PATH, "disable");
